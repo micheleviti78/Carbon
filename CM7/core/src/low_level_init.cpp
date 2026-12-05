@@ -56,46 +56,51 @@ extern "C" {
 
 static void MX_I2C1_Init(void);
 
-// void putchar_(char ch);
+void putchar_(char ch);
 
 static void SystemClock_Config(void);
 
-// extern int __bss_end__;
-// extern int _sdram_heap_start;
-// extern int _sdram_heap_end;
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
+extern int __bss_end__;
+extern int _sdram_heap_start;
+extern int _sdram_heap_end;
 
-// #define SDRAM_HEAP_REGION_SIZE 0x1400000UL /*"20 MB SDRAM Heap Region"*/
+#define SDRAM_HEAP_REGION_SIZE 0x1400000UL /*"20 MB SDRAM Heap Region"*/
 
-// #if SDRAM_TEST
-// uint8_t AXI_RAM_Heap_Region[configTOTAL_HEAP_SIZE]
-// __attribute__((aligned(4))); static const HeapRegion_t xHeapRegions[] = {
-//     {(uint8_t *)&AXI_RAM_Heap_Region[0], configTOTAL_HEAP_SIZE},
-//     {NULL, 0} /* Terminates the array. */
-// };
-// #else
-// /*Heap Regions*/
-// uint8_t AXI_RAM_Heap_Region[configTOTAL_HEAP_SIZE]
-// __attribute__((aligned(4))); size_t SD_RAM_Heap_Region_Size =
-// SDRAM_HEAP_REGION_SIZE; uint8_t SD_RAM_Heap_Region[SDRAM_HEAP_REGION_SIZE]
-//     __attribute__((aligned(32), section(".sdram_bank2_heap")));
-// static const HeapRegion_t xHeapRegions[] = {
-//     {(uint8_t *)&AXI_RAM_Heap_Region[0], configTOTAL_HEAP_SIZE},
-//     {(uint8_t *)&SD_RAM_Heap_Region[0], SDRAM_HEAP_REGION_SIZE},
-//     {NULL, 0} /* Terminates the array. */
-// };
-// #endif
+#if SDRAM_TEST
+uint8_t AXI_RAM_Heap_Region[configTOTAL_HEAP_SIZE] __attribute__((aligned(4)));
+static const HeapRegion_t xHeapRegions[] = {
+    {(uint8_t *)&AXI_RAM_Heap_Region[0], configTOTAL_HEAP_SIZE},
+    {NULL, 0} /* Terminates the array. */
+};
+#else
+/*Heap Regions*/
+uint8_t AXI_RAM_Heap_Region[configTOTAL_HEAP_SIZE] __attribute__((aligned(4)));
+size_t SD_RAM_Heap_Region_Size = SDRAM_HEAP_REGION_SIZE;
+uint8_t SD_RAM_Heap_Region[SDRAM_HEAP_REGION_SIZE]
+    __attribute__((aligned(32), section(".sdram_bank2_heap")));
+static const HeapRegion_t xHeapRegions[] = {
+    {(uint8_t *)&AXI_RAM_Heap_Region[0], configTOTAL_HEAP_SIZE},
+    {(uint8_t *)&SD_RAM_Heap_Region[0], SDRAM_HEAP_REGION_SIZE},
+    {NULL, 0} /* Terminates the array. */
+};
+#endif
+#endif
 
 void low_level_init() {
-    // int32_t timeout;
-    // /* Wait until CPU2 boots and enters in stop mode or timeout*/
-    // timeout = 0xFFFF;
-    // while ((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) != RESET) && (timeout-- >
-    // 0))
-    //     ;
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
+    int32_t timeout;
+    /* Wait until CPU2 boots and enters in stop mode or timeout*/
+    timeout = 0xFFFF;
+    while ((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) != RESET) && (timeout-- > 0))
+        ;
 
-    // if (timeout < 0) {
-    //     Error_Handler();
-    // }
+    if (timeout < 0) {
+        Error_Handler();
+    }
+#endif
 
     /* activate cache */
     SCB_EnableICache();
@@ -105,6 +110,8 @@ void low_level_init() {
     /* HAL low level init */
     HAL_Init();
 
+#ifdef PORTENTA_H7
+#pragma message(">>> Building for PORTENTA H7 <<<")
     __HAL_RCC_GPIOK_CLK_ENABLE();
     __HAL_RCC_GPIOJ_CLK_ENABLE();
     __HAL_RCC_GPIOH_CLK_ENABLE();
@@ -184,123 +191,127 @@ void low_level_init() {
     data[1] = 0xF;
     i2c_write(8 << 1, data, sizeof(data));
 
-    // data[0]=0x36;
-    // data[1]=(2);
-    // i2c.write(8 << 1, data, sizeof(data));
+// data[0]=0x36;
+// data[1]=(2);
+// i2c.write(8 << 1, data, sizeof(data));
 
-    // GPIO_InitStruct.Pin = GPIO_PIN_4;
-    // HAL_GPIO_Init(GPIOJ, &GPIO_InitStruct);
+// GPIO_InitStruct.Pin = GPIO_PIN_4;
+// HAL_GPIO_Init(GPIOJ, &GPIO_InitStruct);
+#endif
 
     /* Configure the system clock */
     SystemClock_Config();
 
-    // PeriphCommonClock_Config();
-
     /* When system initialization is finished, Cortex-M7 will release Cortex-M4
      * by means of HSEM notification */
     /*init hardware semaphore*/
-    // hsemInit();
-    // /*Take HSEM */
-    // hSemInitSync.get();
-    // /*Release HSEM in order to notify the CPU2(CM4)*/
-    // hSemInitSync.release();
-    // /* wait until CPU2 wakes up from stop mode */
-    // timeout = 0xFFFF;
-    // while ((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) == RESET) && (timeout-- >
-    // 0))
-    //     ;
-    // if (timeout < 0) {
-    //     Error_Handler();
-    // }
+    hsemInit();
+    /*Take HSEM */
+    hSemInitSync.get();
+    /*Release HSEM in order to notify the CPU2(CM4)*/
+    hSemInitSync.release();
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
+    /* wait until CPU2 wakes up from stop mode */
+    timeout = 0xFFFF;
+    while ((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) == RESET) && (timeout-- > 0))
+        ;
+    if (timeout < 0) {
+        Error_Handler();
+    }
+#endif
 
     /* init timer */
     low_level_system_time();
 
     /* init DIAG*/
-    // init_uart();
+    init_uart();
 
-    // printf_("\r\n\nBooting\r\n");
+    printf_("\r\n\nBooting\r\n");
 
-    // printf_("Newlib version %d.%d.%d\r\n", __NEWLIB__, __NEWLIB_MINOR__,
-    //         __NEWLIB_PATCHLEVEL__);
-    // printf_("HAL version %lu.%lu.%lu.%lu\r\n", GET_HAL_VERSION_MAIN,
-    //         GET_HAL_VERSION_SUB1, GET_HAL_VERSION_SUB2, GET_HAL_VERSION_RC);
-    // printf_("FreeRTOS version %d.%d.%d\r\n", tskKERNEL_VERSION_MAJOR,
-    //         tskKERNEL_VERSION_MINOR, tskKERNEL_VERSION_BUILD);
-    // printf_("CMSIS Version %lu.%lu\r\n", GET_CMSIS_VERSION_MAIN,
-    //         GET_CMSIS_VERSION_SUB);
-    // printf_("LwIP version %d.%d.%d\r\n", LWIP_VERSION_MAJOR,
-    // LWIP_VERSION_MINOR,
-    //         LWIP_VERSION_REVISION);
-    // printf_("Micropython version %d.%d.%d\r\n", MICROPY_VERSION_MAJOR,
-    //         MICROPY_VERSION_MINOR, MICROPY_VERSION_MICRO);
-    // printf_("FAT File System revision ID %d\r\n", _FATFS);
+    printf_("Newlib version %d.%d.%d\r\n", __NEWLIB__, __NEWLIB_MINOR__,
+            __NEWLIB_PATCHLEVEL__);
+    printf_("HAL version %lu.%lu.%lu.%lu\r\n", GET_HAL_VERSION_MAIN,
+            GET_HAL_VERSION_SUB1, GET_HAL_VERSION_SUB2, GET_HAL_VERSION_RC);
+    printf_("FreeRTOS version %d.%d.%d\r\n", tskKERNEL_VERSION_MAJOR,
+            tskKERNEL_VERSION_MINOR, tskKERNEL_VERSION_BUILD);
+    printf_("CMSIS Version %lu.%lu\r\n", GET_CMSIS_VERSION_MAIN,
+            GET_CMSIS_VERSION_SUB);
+    printf_("LwIP version %d.%d.%d\r\n", LWIP_VERSION_MAJOR, LWIP_VERSION_MINOR,
+            LWIP_VERSION_REVISION);
+    printf_("Micropython version %d.%d.%d\r\n", MICROPY_VERSION_MAJOR,
+            MICROPY_VERSION_MINOR, MICROPY_VERSION_MICRO);
+    printf_("FAT File System revision ID %d\r\n", _FATFS);
 
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
     /* init SDRAM */
-    //     init_sdram();
+    init_sdram();
+    RAW_DIAG(SYSTEM_DIAG "SD RAM initialized");
+#endif
 
-    //     RAW_DIAG(SYSTEM_DIAG "SD RAM initialized");
-    // #if SDRAM_TEST
-    // #else
-    //     /*Init Heap*/
-    //     vPortDefineHeapRegions(xHeapRegions);
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
+#if SDRAM_TEST
+#else
+    /*Init Heap*/
+    vPortDefineHeapRegions(xHeapRegions);
 
-    //     RAW_DIAG(SYSTEM_DIAG "AXI RAM Heap %p, size %u bytes",
-    //              &AXI_RAM_Heap_Region[0], configTOTAL_HEAP_SIZE);
-    //     RAW_DIAG(SYSTEM_DIAG "SDRAM Heap %p, size %u bytes",
-    //     SD_RAM_Heap_Region,
-    //              (unsigned)&_sdram_heap_end - (unsigned)&_sdram_heap_start);
+    RAW_DIAG(SYSTEM_DIAG "AXI RAM Heap %p, size %u bytes",
+             &AXI_RAM_Heap_Region[0], configTOTAL_HEAP_SIZE);
+    RAW_DIAG(SYSTEM_DIAG "SDRAM Heap %p, size %u bytes", SD_RAM_Heap_Region,
+             (unsigned)&_sdram_heap_end - (unsigned)&_sdram_heap_start);
 
-    //     if (((unsigned)&_sdram_heap_end - (unsigned)&_sdram_heap_start) !=
-    //         SDRAM_HEAP_REGION_SIZE) {
-    //         RAW_DIAG(SYSTEM_DIAG "ERROR SDRAM Heap is %u Byte",
-    //                  (unsigned)&_sdram_heap_end -
-    //                  (unsigned)&_sdram_heap_start);
-    //         while (1) {
-    //         };
-    //     }
+    if (((unsigned)&_sdram_heap_end - (unsigned)&_sdram_heap_start) !=
+        SDRAM_HEAP_REGION_SIZE) {
+        RAW_DIAG(SYSTEM_DIAG "ERROR SDRAM Heap is %u Byte",
+                 (unsigned)&_sdram_heap_end - (unsigned)&_sdram_heap_start);
+        while (1) {
+        };
+    }
 
-    //     RAW_DIAG(SYSTEM_DIAG "Heap initialized");
-    // #endif
+    RAW_DIAG(SYSTEM_DIAG "Heap initialized");
+#endif
+
     /* true random generator init */
-    //     carbon_rand_init();
+    carbon_rand_init();
 
-    //     RAW_DIAG(SYSTEM_DIAG "Random generator initialized");
+    RAW_DIAG(SYSTEM_DIAG "Random generator initialized");
 
-    //     /* Initialize Pin needed by CM7 */
-    //     BSP_LED_Init(LED_GREEN);
-    //     BSP_LED_Init(LED_ORANGE);
+    /* Initialize Pin needed by CM7 */
+    BSP_LED_Init(LED_GREEN);
+    BSP_LED_Init(LED_ORANGE);
 
-    //     /* Initialize Pin needed by CM4 */
-    //     BSP_LED_Init(LED_BLUE);
-    //     BSP_LED_Init(LED_RED);
+    /* Initialize Pin needed by CM4 */
+    BSP_LED_Init(LED_BLUE);
+    BSP_LED_Init(LED_RED);
 
-    //     RAW_DIAG(SYSTEM_DIAG "LED pins initialized");
+    RAW_DIAG(SYSTEM_DIAG "LED pins initialized");
 
-    //     /*init fifos*/
+    /*init fifos*/
 
-    //     /*DIAG FIFO*/
-    //     FIFO_INIT(diag)
+    /*DIAG FIFO*/
+    FIFO_INIT(diag)
 
-    //     RAW_DIAG(SYSTEM_DIAG "Diag FIFO initialized");
+    RAW_DIAG(SYSTEM_DIAG "Diag FIFO initialized");
 
-    // #ifdef FREERTOS_USE_TRACE
-    //     /*DIAG TRACE*/
-    //     FIFO_INIT(trace)
+#ifdef FREERTOS_USE_TRACE
+    /*DIAG TRACE*/
+    FIFO_INIT(trace)
 
-    //     RAW_DIAG(SYSTEM_DIAG "Trace FIFO initialized");
-    // #endif
+    RAW_DIAG(SYSTEM_DIAG "Trace FIFO initialized");
+#endif
 
-    //     if (BSP_SD_DetectITConfig(0) < 0) {
-    //         RAW_DIAG(SYSTEM_DIAG "SD detection not set");
-    //     } else {
-    //         RAW_DIAG(SYSTEM_DIAG "SD detection set");
-    //     }
+    if (BSP_SD_DetectITConfig(0) < 0) {
+        RAW_DIAG(SYSTEM_DIAG "SD detection not set");
+    } else {
+        RAW_DIAG(SYSTEM_DIAG "SD detection set");
+    }
 
-    //     RAW_DIAG(SYSTEM_DIAG "Initialization complete, synchronizing with
-    //     CM4");
+    RAW_DIAG(SYSTEM_DIAG "Initialization complete, synchronizing with CM4");
 
-    //     setSyncFlag(SyncFlagBit::PeripherySync);
+    setSyncFlag(SyncFlagBit::PeripherySync);
+#endif
 }
 
 /**
@@ -332,6 +343,9 @@ static void SystemClock_Config(void) {
     RCC_OscInitTypeDef RCC_OscInitStruct{};
     RCC_PeriphCLKInitTypeDef PeriphClkInitStruct{};
 
+#ifdef PORTENTA_H7
+#pragma message(">>> Building for PORTENTA H7 <<<")
+
     /** Supply configuration update enable
      */
     HAL_PWREx_ConfigSupply(PWR_SMPS_1V8_SUPPLIES_LDO);
@@ -339,6 +353,18 @@ static void SystemClock_Config(void) {
     /** Configure the main internal regulator output voltage
      */
     __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
+#elifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
+
+    /*!< Supply configuration update enable */
+    HAL_PWREx_ConfigSupply(PWR_DIRECT_SMPS_SUPPLY);
+
+    /* The voltage scaling allows optimizing the power consumption when the
+       device is clocked below the maximum system frequency, to update the
+       voltage scaling value regarding system frequency refer to product
+       datasheet.  */
+    __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
+#endif
 
     while (!__HAL_PWR_GET_FLAG(PWR_FLAG_VOSRDY)) {
     }

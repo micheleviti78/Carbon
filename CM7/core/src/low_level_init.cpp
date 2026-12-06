@@ -17,7 +17,9 @@
  */
 #include <carbon/error.hpp>
 #include <carbon/hsem.hpp>
+#include <carbon/i2c.hpp>
 #include <carbon/pin.hpp>
+#include <carbon/pmic.hpp>
 #include <carbon/rand.hpp>
 #include <carbon/sd_card.hpp>
 #include <carbon/sdram.hpp>
@@ -46,15 +48,9 @@
 #define GET_CMSIS_VERSION_MAIN ((osCMSIS >> 16) & 0xFFUL)
 #define GET_CMSIS_VERSION_SUB (osCMSIS & 0xFFUL)
 
-#define i2c_write(x, y, z) HAL_I2C_Master_Transmit(&hi2c1, x, y, z, 0xFFFF)
-
 using namespace CARBON;
 
-I2C_HandleTypeDef hi2c1;
-
 extern "C" {
-
-static void MX_I2C1_Init(void);
 
 void putchar_(char ch);
 
@@ -127,73 +123,13 @@ void low_level_init() {
     HAL_GPIO_Init(GPIOH, &GPIO_InitStruct);
     HAL_GPIO_WritePin(GPIOH, GPIO_PIN_1, GPIO_PIN_SET);
 
-    MX_I2C1_Init();
+    HAL_StatusTypeDef initI2CRes;
+    HAL_StatusTypeDef initPMICRes;
 
-    uint8_t data[2];
+    initI2CRes = i2c1_init();
 
-    // LDO2 to 1.8V
-    data[0] = 0x4F;
-    data[1] = 0x0;
-    i2c_write(8 << 1, data, sizeof(data));
-    data[0] = 0x50;
-    data[1] = 0xF;
-    i2c_write(8 << 1, data, sizeof(data));
-
-    // LDO1 to 1.0V
-    data[0] = 0x4c;
-    data[1] = 0x5;
-    i2c_write(8 << 1, data, sizeof(data));
-    data[0] = 0x4d;
-    data[1] = 0x3;
-    i2c_write(8 << 1, data, sizeof(data));
-
-    // LDO3 to 1.2V
-    data[0] = 0x52;
-    data[1] = 0x9;
-    i2c_write(8 << 1, data, sizeof(data));
-    data[0] = 0x53;
-    data[1] = 0xF;
-    i2c_write(8 << 1, data, sizeof(data));
-
-    HAL_Delay(10);
-
-    data[0] = 0x9C;
-    data[1] = (1 << 7);
-    i2c_write(8 << 1, data, sizeof(data));
-
-    // Disable charger led
-    data[0] = 0x9E;
-    data[1] = (1 << 5);
-    i2c_write(8 << 1, data, sizeof(data));
-
-    HAL_Delay(10);
-
-    // SW3: set 2A as current limit
-    // Helps keeping the rail up at wifi startup
-    data[0] = 0x42;
-    data[1] = (2);
-    i2c_write(8 << 1, data, sizeof(data));
-
-    HAL_Delay(10);
-
-    // Change VBUS INPUT CURRENT LIMIT to 1.5A
-    data[0] = 0x94;
-    data[1] = (20 << 3);
-    i2c_write(8 << 1, data, sizeof(data));
-
-    // SW2 to 3.3V (SW2_VOLT)
-    data[0] = 0x3B;
-    data[1] = 0xF;
-    i2c_write(8 << 1, data, sizeof(data));
-
-    // SW1 to 3.0V (SW1_VOLT)
-    data[0] = 0x35;
-    data[1] = 0xF;
-    i2c_write(8 << 1, data, sizeof(data));
-
-// data[0]=0x36;
-// data[1]=(2);
-// i2c.write(8 << 1, data, sizeof(data));
+    if (initI2CRes == HAL_OK)
+        initPMICRes = pmic_init();
 
 // GPIO_InitStruct.Pin = GPIO_PIN_4;
 // HAL_GPIO_Init(GPIOJ, &GPIO_InitStruct);
@@ -201,6 +137,9 @@ void low_level_init() {
 
     /* Configure the system clock */
     SystemClock_Config();
+
+    /* init timer */
+    low_level_system_time();
 
     /* When system initialization is finished, Cortex-M7 will release Cortex-M4
      * by means of HSEM notification */
@@ -221,9 +160,6 @@ void low_level_init() {
     }
 #endif
 
-    /* init timer */
-    low_level_system_time();
-
     /* init DIAG*/
     init_uart();
 
@@ -243,15 +179,27 @@ void low_level_init() {
             MICROPY_VERSION_MINOR, MICROPY_VERSION_MICRO);
     printf_("FAT File System revision ID %d\r\n", _FATFS);
 
+#ifdef PORTENTA_H7
+#pragma message(">>> Building for PORTENTA H7 <<<")
+    if (initI2CRes != HAL_OK) {
+        printf_("could not initialize I2C1 %d\r\n", initI2CRes);
+        while (1) {
+        }
+    }
+
+    if (initPMICRes != HAL_OK) {
+        printf_("could not initialize PMIC %d\r\n", initPMICRes);
+        while (1) {
+        }
+    }
+#endif
+
 #ifdef STM32H747_DISCO
 #pragma message(">>> Building for STM32H747-DISCO <<<")
     /* init SDRAM */
     init_sdram();
     RAW_DIAG(SYSTEM_DIAG "SD RAM initialized");
-#endif
 
-#ifdef STM32H747_DISCO
-#pragma message(">>> Building for STM32H747-DISCO <<<")
 #if SDRAM_TEST
 #else
     /*Init Heap*/
@@ -452,89 +400,5 @@ SYSCFG_CCCSR
     __HAL_RCC_SYSCFG_CLK_ENABLE();
 
     HAL_EnableCompensationCell();
-}
-
-void MX_I2C1_Init(void) {
-
-    /* USER CODE BEGIN I2C1_Init 0 */
-
-    /* USER CODE END I2C1_Init 0 */
-
-    /* USER CODE BEGIN I2C1_Init 1 */
-
-    /* USER CODE END I2C1_Init 1 */
-    hi2c1.Instance = I2C1;
-    hi2c1.Init.Timing = 0x10C0ECFF;
-    hi2c1.Init.OwnAddress1 = 0;
-    hi2c1.Init.AddressingMode = I2C_ADDRESSINGMODE_7BIT;
-    hi2c1.Init.DualAddressMode = I2C_DUALADDRESS_DISABLE;
-    hi2c1.Init.OwnAddress2 = 0;
-    hi2c1.Init.OwnAddress2Masks = I2C_OA2_NOMASK;
-    hi2c1.Init.GeneralCallMode = I2C_GENERALCALL_DISABLE;
-    hi2c1.Init.NoStretchMode = I2C_NOSTRETCH_DISABLE;
-    if (HAL_I2C_Init(&hi2c1) != HAL_OK) {
-        Error_Handler();
-    }
-
-    /** Configure Analogue filter
-     */
-    if (HAL_I2CEx_ConfigAnalogFilter(&hi2c1, I2C_ANALOGFILTER_ENABLE) !=
-        HAL_OK) {
-        Error_Handler();
-    }
-
-    /** Configure Digital filter
-     */
-    if (HAL_I2CEx_ConfigDigitalFilter(&hi2c1, 0) != HAL_OK) {
-        Error_Handler();
-    }
-    /* USER CODE BEGIN I2C1_Init 2 */
-
-    /* USER CODE END I2C1_Init 2 */
-}
-
-void HAL_I2C_MspInit(I2C_HandleTypeDef *hi2c) {
-    GPIO_InitTypeDef GPIO_InitStruct;
-
-    __HAL_RCC_GPIOB_CLK_ENABLE();
-
-    if (hi2c->Instance == I2C1) {
-        /** I2C1 GPIO Configuration - PMIC I2C1 (internal bus)
-         * PB7     ------> I2C1_SDA
-         * PB6     ------> I2C1_SCL
-         */
-
-        __HAL_RCC_GPIOB_CLK_ENABLE();
-
-        GPIO_InitStruct.Pin = GPIO_PIN_6 | GPIO_PIN_7;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_OD;
-        GPIO_InitStruct.Pull = GPIO_PULLUP; // GPIO_NOPULL - does not hurt to
-                                            // use internal pull-up in parallel
-        GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-        GPIO_InitStruct.Alternate = GPIO_AF4_I2C1;
-        HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
-
-        /* Peripheral clock enable */
-        __HAL_RCC_I2C1_CLK_ENABLE();
-    }
-    if (hi2c->Instance == I2C3) {
-        /** I2C3 GPIO Configuration - user I2C - "Wire"
-         * PH8     ------> I2C3_SDA
-         * PH7     ------> I2C3_SCL
-         */
-
-        __HAL_RCC_GPIOH_CLK_ENABLE();
-
-        GPIO_InitStruct.Pin = GPIO_PIN_7 | GPIO_PIN_8;
-        GPIO_InitStruct.Mode = GPIO_MODE_AF_OD;
-        GPIO_InitStruct.Pull = GPIO_PULLUP; // GPIO_NOPULL - does not hurt to
-                                            // use internal pull-up in parallel
-        GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-        GPIO_InitStruct.Alternate = GPIO_AF4_I2C3;
-        HAL_GPIO_Init(GPIOH, &GPIO_InitStruct);
-
-        /* Peripheral clock enable */
-        __HAL_RCC_I2C3_CLK_ENABLE();
-    }
 }
 }

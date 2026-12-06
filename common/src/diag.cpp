@@ -18,7 +18,6 @@
 #include <carbon/hsem.hpp>
 #include <carbon/shared_memory.hpp>
 #include <carbon/sync.hpp>
-#include <carbon/uart.hpp>
 
 #include <stm32h7xx_hal.h>
 

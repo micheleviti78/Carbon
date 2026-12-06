@@ -26,6 +26,7 @@
 #include <carbon/shared_memory.hpp>
 #include <carbon/systime.hpp>
 #include <carbon/uart.hpp>
+#include <carbon/usb_phy_init.hpp>
 
 #include <stm32h7xx_hal.h>
 
@@ -109,8 +110,6 @@ void low_level_init() {
 #ifdef PORTENTA_H7
 #pragma message(">>> Building for PORTENTA H7 <<<")
     __HAL_RCC_GPIOK_CLK_ENABLE();
-    __HAL_RCC_GPIOJ_CLK_ENABLE();
-    __HAL_RCC_GPIOH_CLK_ENABLE();
 
     GPIO_InitTypeDef GPIO_InitStruct{};
     GPIO_InitStruct.Pin = GPIO_PIN_5 | GPIO_PIN_6 | GPIO_PIN_7;
@@ -119,20 +118,13 @@ void low_level_init() {
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
     HAL_GPIO_Init(GPIOK, &GPIO_InitStruct);
 
-    GPIO_InitStruct.Pin = GPIO_PIN_1;
-    HAL_GPIO_Init(GPIOH, &GPIO_InitStruct);
-    HAL_GPIO_WritePin(GPIOH, GPIO_PIN_1, GPIO_PIN_SET);
-
-    HAL_StatusTypeDef initI2CRes;
-    HAL_StatusTypeDef initPMICRes;
+    HAL_StatusTypeDef initI2CRes = HAL_ERROR;
+    HAL_StatusTypeDef initPMICRes = HAL_ERROR;
 
     initI2CRes = i2c1_init();
 
     if (initI2CRes == HAL_OK)
         initPMICRes = pmic_init();
-
-// GPIO_InitStruct.Pin = GPIO_PIN_4;
-// HAL_GPIO_Init(GPIOJ, &GPIO_InitStruct);
 #endif
 
     /* Configure the system clock */
@@ -182,16 +174,24 @@ void low_level_init() {
 #ifdef PORTENTA_H7
 #pragma message(">>> Building for PORTENTA H7 <<<")
     if (initI2CRes != HAL_OK) {
-        printf_("could not initialize I2C1 %d\r\n", initI2CRes);
+        RAW_DIAG(SYSTEM_DIAG "could not initialize I2C1 %d", initI2CRes);
         while (1) {
         }
+    } else {
+        RAW_DIAG(SYSTEM_DIAG "I2C1 initialized");
     }
 
     if (initPMICRes != HAL_OK) {
-        printf_("could not initialize PMIC %d\r\n", initPMICRes);
+        RAW_DIAG(SYSTEM_DIAG "could not initialize PMIC %d", initPMICRes);
         while (1) {
         }
+    } else {
+        RAW_DIAG(SYSTEM_DIAG "PMIC initialized");
     }
+
+    usb_phy_init();
+    usb_phy_reset();
+    RAW_DIAG(SYSTEM_DIAG "USB PHY initialized");
 #endif
 
 #ifdef STM32H747_DISCO
@@ -301,6 +301,18 @@ static void SystemClock_Config(void) {
     /** Configure the main internal regulator output voltage
      */
     __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
+
+    __HAL_RCC_GPIOH_CLK_ENABLE();
+
+    /* Enable oscillator pin, PH1 */
+    GPIO_InitTypeDef GPIO_InitStruct{};
+    GPIO_InitStruct.Pin = GPIO_PIN_1;
+    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+    HAL_GPIO_Init(GPIOH, &GPIO_InitStruct);
+    HAL_GPIO_WritePin(GPIOH, GPIO_PIN_1, GPIO_PIN_SET);
+
 #elifdef STM32H747_DISCO
 #pragma message(">>> Building for STM32H747-DISCO <<<")
 

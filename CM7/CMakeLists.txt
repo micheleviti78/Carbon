@@ -82,6 +82,7 @@ endif(FIFO_TEST)
 SET(SOURCE
     ${CMAKE_CURRENT_LIST_DIR}/core/src/i2c.cpp
     ${CMAKE_CURRENT_LIST_DIR}/core/src/pmic.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/core/src/usb_phy_init.cpp
     ${CMAKE_CURRENT_LIST_DIR}/core/src/hsem.cpp
     ${CMAKE_CURRENT_LIST_DIR}/core/src/low_level_init.cpp
     ${CMAKE_CURRENT_LIST_DIR}/core/src/sd_card.cpp

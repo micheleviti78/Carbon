@@ -29,10 +29,19 @@ set(LDSCRIPT
     ${PROJECT_ROOT_DIR}/CM7/STM32H747XIHx_FLASH_CM7.ld
 )
 
-if(PORTENTA_H7)
+# Hardware selection
+if(PORTENTA_H7 AND STM32H747_DISCO)
+    message(FATAL_ERROR "Select only one hardware target!")
+elseif(PORTENTA_H7)
     add_compile_definitions(PORTENTA_H7)
+    set(OPENOCD_CONFIG
+        "${CMAKE_CURRENT_LIST_DIR}/../misc/openocd/portenta_h7.cfg"
+    )
 elseif(STM32H747_DISCO)
     add_compile_definitions(STM32H747_DISCO)
+    set(OPENOCD_CONFIG "board/stm32h747i-disco.cfg")
+else()
+    message(FATAL_ERROR "No hardware target selected!")
 endif()
 
 include_directories(${CMAKE_CURRENT_LIST_DIR}/conf)
@@ -144,5 +153,8 @@ add_dependencies(flash_ocd ${PROJECT_NAME})
 
 add_custom_command(
     TARGET flash_ocd
-    COMMAND ${OPENOCD} -f board/stm32h747i-disco.cfg -c "program ${PROJECT_NAME}.bin reset exit ${FLASH_ADDRESS}"
- 	)
+    COMMAND ${OPENOCD}
+            -f ${OPENOCD_CONFIG}
+            -c "program ${PROJECT_NAME}.bin reset exit ${FLASH_ADDRESS}"
+    VERBATIM
+)

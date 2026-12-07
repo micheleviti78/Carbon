@@ -42,10 +42,6 @@ int main(void) {
     RAW_DIAG(SYSTEM_DIAG "ERROR OS");
 
 #elifdef PORTENTA_H7
-
-    HAL_GPIO_WritePin(GPIOK, GPIO_PIN_5, GPIO_PIN_SET); // off
-    HAL_GPIO_WritePin(GPIOK, GPIO_PIN_6, GPIO_PIN_SET); // off
-    HAL_GPIO_WritePin(GPIOK, GPIO_PIN_7, GPIO_PIN_SET); // off
     while (1) {
         HAL_GPIO_WritePin(GPIOK, GPIO_PIN_5, GPIO_PIN_RESET); // off
         HAL_Delay(500);

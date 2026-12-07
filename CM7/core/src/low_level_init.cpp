@@ -118,6 +118,10 @@ void low_level_init() {
     GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
     HAL_GPIO_Init(GPIOK, &GPIO_InitStruct);
 
+    HAL_GPIO_WritePin(GPIOK, GPIO_PIN_5, GPIO_PIN_SET); // off
+    HAL_GPIO_WritePin(GPIOK, GPIO_PIN_6, GPIO_PIN_SET); // off
+    HAL_GPIO_WritePin(GPIOK, GPIO_PIN_7, GPIO_PIN_SET); // off
+
     HAL_StatusTypeDef initI2CRes = HAL_ERROR;
     HAL_StatusTypeDef initPMICRes = HAL_ERROR;
 
@@ -176,6 +180,10 @@ void low_level_init() {
     if (initI2CRes != HAL_OK) {
         RAW_DIAG(SYSTEM_DIAG "could not initialize I2C1 %d", initI2CRes);
         while (1) {
+            HAL_GPIO_WritePin(GPIOK, GPIO_PIN_5, GPIO_PIN_RESET); // off
+            HAL_Delay(100);
+            HAL_GPIO_WritePin(GPIOK, GPIO_PIN_5, GPIO_PIN_SET); // on
+            HAL_Delay(100);
         }
     } else {
         RAW_DIAG(SYSTEM_DIAG "I2C1 initialized");
@@ -184,6 +192,10 @@ void low_level_init() {
     if (initPMICRes != HAL_OK) {
         RAW_DIAG(SYSTEM_DIAG "could not initialize PMIC %d", initPMICRes);
         while (1) {
+            HAL_GPIO_WritePin(GPIOK, GPIO_PIN_6, GPIO_PIN_RESET); // off
+            HAL_Delay(100);
+            HAL_GPIO_WritePin(GPIOK, GPIO_PIN_6, GPIO_PIN_SET); // on
+            HAL_Delay(100);
         }
     } else {
         RAW_DIAG(SYSTEM_DIAG "PMIC initialized");

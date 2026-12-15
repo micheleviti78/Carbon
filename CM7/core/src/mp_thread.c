@@ -39,19 +39,19 @@ struct netconn *new_connection = NULL;
 #define CARBON_MP_CONSOLE_PORT 6666
 
 #define MICROPY_TASK_PRIORITY (1)
-#define MICROPY_TASK_STACK_SIZE 2097152U /*2 MB size micropython stack*/
+#define MICROPY_TASK_STACK_SIZE 1048576U /*1 MB size micropython stack*/
 #define MICROPY_TASK_STACK_LEN (MICROPY_TASK_STACK_SIZE / sizeof(StackType_t))
-#define MICROPYTHON_HEAP_SIZE 2097152U /*2 MB size micropython heap*/
+#define MICROPYTHON_HEAP_SIZE 1048576U /*1 MB size micropython heap*/
 
 // This is the static memory (TCB and stack) for the main MicroPython task
 static StaticTask_t mpTaskTCB
-    __attribute__((aligned(8), section(".sdram_bank2")));
+    __attribute__((aligned(8), section(".sdram_bank")));
 
 static StackType_t mpTaskStack[MICROPY_TASK_STACK_LEN]
-    __attribute__((aligned(8), section(".sdram_bank2")));
+    __attribute__((aligned(8), section(".sdram_bank")));
 
 static uint8_t micropython_heap[MICROPYTHON_HEAP_SIZE]
-    __attribute__((aligned(32), section(".sdram_bank2")));
+    __attribute__((aligned(32), section(".sdram_bank")));
 
 uintptr_t cortex_m7_get_sp(void);
 

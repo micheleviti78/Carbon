@@ -42,7 +42,6 @@ _estack = 0x24080000;    /* end of RAM */
 /* Generate a link error if heap and stack don't fit into RAM */
 _Min_Heap_Size = 0x200;      /* required amount of heap  */
 _Min_Stack_Size = 0x400; /* required amount of stack */
-_SDRAM_Heap_size = 0X1400000; /*20 MB Heap for the SDRAM*/
 
 /* Specify the memory areas */
 MEMORY
@@ -54,7 +53,13 @@ RAM_D2_SR2           : ORIGIN = 0x30020000, LENGTH = 128K
 RAM_D2_SR3           : ORIGIN = 0x30040000, LENGTH = 32K
 RAM_D3 (xrw)         : ORIGIN = 0x38000000, LENGTH = 64K
 ITCMRAM (xrw)        : ORIGIN = 0x00000000, LENGTH = 64K
-FMC_SDRAM_BANK2(xrw) : ORIGIN = 0xD0000000, LENGTH = 32M
+#ifdef STM32H747_DISCO
+FMC_SDRAM_BANK (xrw) : ORIGIN = 0xD0000000, LENGTH = 32M
+#elif defined(PORTENTA_H7)
+FMC_SDRAM_BANK (xrw) : ORIGIN = 0xC0000000, LENGTH = 8M
+#else
+#error "Unsupported hardware platform"
+#endif
 }
 
 /* Define output sections */
@@ -165,16 +170,28 @@ SECTIONS
     . = ALIGN(8);
   } >AXI_RAM
 
-  fmc_sdram_bank2(NOLOAD) :
+#ifdef SDRAM_TEST
+fmc_sdram_bank (NOLOAD) :
+{
+  . = ALIGN(32);
+  __sdram_bank_start__ = .;
+  KEEP(*(.sdram_test))
+  . = ALIGN(32);
+  __sdram_bank_end__ = .;
+} > FMC_SDRAM_BANK
+#else
+  fmc_sdram_bank (NOLOAD) :
   {
-    . = ALIGN(4);
-    KEEP(*(.sdram_bank2))
-    . = ALIGN(4);
-    _sdram_heap_start = .;
-    KEEP(*(.sdram_bank2_heap))
-    _sdram_heap_end = .;
-  } >FMC_SDRAM_BANK2
-
+    . = ALIGN(32);
+    __sdram_bank_start__ = .;
+    KEEP(*(.sdram_bank))
+    . = ALIGN(32);
+     _sdram_heap_region_start = .;
+    . = ORIGIN(FMC_SDRAM_BANK) + LENGTH(FMC_SDRAM_BANK);
+    _sdram_heap_region_end = .;
+  } > FMC_SDRAM_BANK
+_sdram_heap_region_size = _sdram_heap_region_end - _sdram_heap_region_start;
+#endif
   /* Remove information from the standard libraries */
   /DISCARD/ :
   {

@@ -26,6 +26,9 @@
 extern "C" {
 #endif
 
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
+
 #define FMC_D28_Pin GPIO_PIN_6
 #define FMC_D28_GPIO_Port GPIOI
 #define FMC_NBL3_Pin GPIO_PIN_5
@@ -144,7 +147,8 @@ extern "C" {
 #define SDRAM_REFRESH_PERIOD 64.
 #define SDRAM_ROWS 4096lu
 #define SDRAM_CLOCK 100lu
-#define SDRAM_REFRESH_COUNT 0x00000603
+
+#endif
 
 static uint32_t FMC_Initialized = 0;
 static GPIO_InitTypeDef GPIO_InitStruct;
@@ -154,10 +158,12 @@ static FMC_SDRAM_TimingTypeDef SdramTiming;
 
 /* FMC initialization function */
 static bool init_fmc(void) {
-    /** Perform the SDRAM1 memory initialization sequence
+    /** Perform the SDRAM memory initialization sequence
      */
     hsdram1.Instance = FMC_SDRAM_DEVICE;
     /* hsdram1.Init */
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
     hsdram1.Init.SDBank = FMC_SDRAM_BANK2;
     hsdram1.Init.ColumnBitsNumber = FMC_SDRAM_COLUMN_BITS_NUM_9;
     hsdram1.Init.RowBitsNumber = FMC_SDRAM_ROW_BITS_NUM_12;
@@ -176,6 +182,29 @@ static bool init_fmc(void) {
     SdramTiming.WriteRecoveryTime = 2;    // from manual 3 TWR
     SdramTiming.RPDelay = 2;              // from manual 2 TRP
     SdramTiming.RCDDelay = 2;             // from manual 6 TRC
+#endif
+
+#ifdef PORTENTA_H7
+#pragma message(">>> Building for PORTENTA H7 <<<")
+    hsdram1.Init.SDBank = FMC_SDRAM_BANK1;
+    hsdram1.Init.ColumnBitsNumber = FMC_SDRAM_COLUMN_BITS_NUM_8;
+    hsdram1.Init.RowBitsNumber = FMC_SDRAM_ROW_BITS_NUM_12;
+    hsdram1.Init.MemoryDataWidth = FMC_SDRAM_MEM_BUS_WIDTH_16;
+    hsdram1.Init.InternalBankNumber = FMC_SDRAM_INTERN_BANKS_NUM_4;
+    hsdram1.Init.CASLatency = FMC_SDRAM_CAS_LATENCY_2;
+    hsdram1.Init.WriteProtection = FMC_SDRAM_WRITE_PROTECTION_DISABLE;
+    hsdram1.Init.SDClockPeriod = FMC_SDRAM_CLOCK_PERIOD_2;
+    hsdram1.Init.ReadBurst = FMC_SDRAM_RBURST_DISABLE;
+    hsdram1.Init.ReadPipeDelay = FMC_SDRAM_RPIPE_DELAY_0;
+    /* SdramTiming */
+    SdramTiming.LoadToActiveDelay = 2;
+    SdramTiming.ExitSelfRefreshDelay = 7;
+    SdramTiming.SelfRefreshTime = 4;
+    SdramTiming.RowCycleDelay = 7;
+    SdramTiming.WriteRecoveryTime = 2;
+    SdramTiming.RPDelay = 2;
+    SdramTiming.RCDDelay = 2;
+#endif
 
     if (HAL_SDRAM_Init(&hsdram1, &SdramTiming) != HAL_OK) {
         return false;
@@ -190,7 +219,8 @@ void HAL_FMC_MspInit() {
     }
     FMC_Initialized = 1;
 
-    /** Initializes the peripherals clock
+    /** Initializes the peripherals clock, 200 MHz kernal clock, 100 MHz SD
+     * clock)
      */
     PeriphClkInitStruct.PeriphClockSelection = RCC_PERIPHCLK_FMC;
     PeriphClkInitStruct.FmcClockSelection = RCC_FMCCLKSOURCE_D1HCLK;
@@ -198,6 +228,8 @@ void HAL_FMC_MspInit() {
         Error_Handler();
     }
 
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
     /* Peripheral clock enable */
     __HAL_RCC_FMC_CLK_ENABLE();
 
@@ -300,51 +332,104 @@ void HAL_FMC_MspInit() {
                           GPIO_PIN_4 | GPIO_PIN_5 | GPIO_PIN_11 | GPIO_PIN_12 |
                           GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15;
     HAL_GPIO_Init(GPIOF, &GPIO_InitStruct);
+#endif
+
+#ifdef PORTENTA_H7
+#pragma message(">>> Building for PORTENTA H7 <<<")
+    /* Enable FMC clock */
+    __HAL_RCC_FMC_CLK_ENABLE();
+
+    /* Enable GPIOs clock */
+    __HAL_RCC_GPIOD_CLK_ENABLE();
+    __HAL_RCC_GPIOE_CLK_ENABLE();
+    __HAL_RCC_GPIOF_CLK_ENABLE();
+    __HAL_RCC_GPIOG_CLK_ENABLE();
+    __HAL_RCC_GPIOH_CLK_ENABLE();
+
+    /** FMC GPIO Configuration
+    PE1   ------> FMC_NBL1
+    PE0   ------> FMC_NBL0
+    PG15  ------> FMC_SDNCAS
+    PD0   ------> FMC_D3
+    PD1   ------> FMC_D2
+    PG8   ------> FMC_SDCLK
+    PF2   ------> FMC_A2
+    PF1   ------> FMC_A1
+    PF0   ------> FMC_A0
+    PG5   ------> FMC_BA1
+    PF3   ------> FMC_A3
+    PG4   ------> FMC_BA0
+    PG2   ------> FMC_A12	we have 12 address lines, A12 is n.c.
+    PF5   ------> FMC_A5
+    PF4   ------> FMC_A4
+    PH2   ------> FMC_SDCKE0
+    PE10  ------> FMC_D7
+    PH3   ------> FMC_SDNE0
+    PH5   ------> FMC_SDNWE
+    PF13  ------> FMC_A7
+    PF14  ------> FMC_A8
+    PE9   ------> FMC_D6
+    PE11  ------> FMC_D8
+    PD15  ------> FMC_D1
+    PD14  ------> FMC_D0
+    PF12  ------> FMC_A6
+    PF15  ------> FMC_A9
+    PE12  ------> FMC_D9
+    PE15  ------> FMC_D12
+    PF11  ------> FMC_SDNRAS
+    PG0   ------> FMC_A10
+    PE8   ------> FMC_D5
+    PE13  ------> FMC_D10
+    PD10  ------> FMC_D15
+    PD9   ------> FMC_D14
+    PG1   ------> FMC_A11
+    PE7   ------> FMC_D4
+    PE14  ------> FMC_D11
+    PD8   ------> FMC_D13
+    */
+
+    /* Common GPIO configuration */
+    GPIO_InitStruct.Mode = GPIO_MODE_AF_PP;
+    GPIO_InitStruct.Pull = GPIO_PULLUP;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+    GPIO_InitStruct.Alternate = GPIO_AF12_FMC;
+
+    /* GPIOD configuration */
+    GPIO_InitStruct.Pin = GPIO_PIN_0 | GPIO_PIN_1 | GPIO_PIN_8 | GPIO_PIN_9 |
+                          GPIO_PIN_10 | GPIO_PIN_14 | GPIO_PIN_15;
+
+    HAL_GPIO_Init(GPIOD, &GPIO_InitStruct);
+
+    /* GPIOE configuration */
+    GPIO_InitStruct.Pin = GPIO_PIN_0 | GPIO_PIN_1 | GPIO_PIN_7 | GPIO_PIN_8 |
+                          GPIO_PIN_9 | GPIO_PIN_10 | GPIO_PIN_11 | GPIO_PIN_12 |
+                          GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15;
+
+    HAL_GPIO_Init(GPIOE, &GPIO_InitStruct);
+
+    /* GPIOF configuration */
+    GPIO_InitStruct.Pin = GPIO_PIN_0 | GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_3 |
+                          GPIO_PIN_4 | GPIO_PIN_5 | GPIO_PIN_11 | GPIO_PIN_12 |
+                          GPIO_PIN_13 | GPIO_PIN_14 | GPIO_PIN_15;
+
+    HAL_GPIO_Init(GPIOF, &GPIO_InitStruct);
+
+    /* GPIOG configuration */
+    GPIO_InitStruct.Pin = GPIO_PIN_0 | GPIO_PIN_1 | GPIO_PIN_2 | GPIO_PIN_4 |
+                          GPIO_PIN_5 | GPIO_PIN_8 | GPIO_PIN_15;
+    HAL_GPIO_Init(GPIOG, &GPIO_InitStruct);
+
+    /* GPIOH configuration */
+    GPIO_InitStruct.Pin = GPIO_PIN_2 | GPIO_PIN_3 | GPIO_PIN_5;
+    HAL_GPIO_Init(GPIOH, &GPIO_InitStruct);
+#endif
 }
 void HAL_SDRAM_MspInit(SDRAM_HandleTypeDef *hsdram) { HAL_FMC_MspInit(); }
 
-void init_sdram() {
-    if (!init_fmc()) {
-        RAW_DIAG("error initialization FMC");
-    }
-
-    uint32_t tmpreg = 0, timeout = 0xFFFF;
-    __IO uint32_t index;
-
-    /* SDRAM initialization sequence */
-
-    /*Enabling Clock and Bank 2*/
-    SET_BIT(hsdram1.Instance->SDCMR, FMC_SDCMR_MODE_0 | FMC_SDCMR_CTB2);
-
-    tmpreg = FMC_Bank5_6_R->SDSR & FMC_SDSR_MODES2_Msk;
-    while ((tmpreg != 0) && (timeout-- > 0)) {
-        tmpreg = FMC_Bank5_6_R->SDSR & FMC_SDSR_MODES2_Msk;
-    }
-
-    /* Delay */
-    for (index = 0; index < 1000; index++)
-        ;
-
-    /*issuing command precharge all for Bank2*/
-    SET_BIT(hsdram1.Instance->SDCMR, FMC_SDCMR_MODE_1 | FMC_SDCMR_CTB2);
-    tmpreg = FMC_Bank5_6_R->SDSR & FMC_SDSR_MODES2_Msk;
-    timeout = 0xFFFF;
-    while ((tmpreg != 0) && (timeout-- > 0)) {
-        tmpreg = FMC_Bank5_6_R->SDSR & FMC_SDSR_MODES2_Msk;
-    }
-
-    /*issuing command auto charge (8 cycles)*/
-    SET_BIT(hsdram1.Instance->SDCMR, FMC_SDCMR_MODE_0 | FMC_SDCMR_MODE_1 |
-                                         FMC_SDCMR_CTB2 | FMC_SDCMR_NRFS_0 |
-                                         FMC_SDCMR_NRFS_1 | FMC_SDCMR_NRFS_2);
-    // FMC_Bank5_6_R->SDCMR = 0x000000EB;
-    timeout = 0xFFFF;
-    tmpreg = FMC_Bank5_6_R->SDSR & FMC_SDSR_MODES2_Msk;
-    while ((tmpreg != 0) && (timeout-- > 0)) {
-        tmpreg = FMC_Bank5_6_R->SDSR & FMC_SDSR_MODES2_Msk;
-    }
-
-/*issuing command Load Mode Register*/
+#define SDRAM_AUTOREFRESH_NUM 8
+#define SDRAM_BURST_LENGTH 1
+#define SDRAM_CAS_LATENCY 2
+/*issuing command Load Mode Register */
 /*RAM configuration
     Mode Register
        M0 = M1 = M2 = 0 Burst Length 1
@@ -352,28 +437,79 @@ void init_sdram() {
        M9 = Single Location Access
 */
 #define SDRAM_MODE_REGISTER 0x220UL
-#define SDRAM_SDCMR_MRD SDRAM_MODE_REGISTER << FMC_SDCMR_MRD_Pos
-#define FMC_SDCMR_LOAD_MODE 0x4UL
-    SET_BIT(hsdram1.Instance->SDCMR,
-            FMC_SDCMR_LOAD_MODE | FMC_SDCMR_CTB2 | SDRAM_SDCMR_MRD);
-    tmpreg = FMC_Bank5_6_R->SDSR & FMC_SDSR_MODES2_Msk;
-    timeout = 0xFFFF;
-    while ((tmpreg != 0) && (timeout-- > 0)) {
-        tmpreg = FMC_Bank5_6_R->SDSR & FMC_SDSR_MODES2_Msk;
+
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
+
+#define SDRAM_COMMAND_TARGET FMC_SDRAM_CMD_TARGET_BANK2
+#define SDRAM_REFRESH_COUNT 0x00000603
+#endif
+
+#ifdef PORTENTA_H7
+#pragma message(">>> Building for PORTENTA H7 <<<")
+
+#define SDRAM_COMMAND_TARGET FMC_SDRAM_CMD_TARGET_BANK1
+/* 4096 refresh cycles / 64 ms, SDCLK = 100 MHz */
+#define SDRAM_REFRESH_COUNT 1542
+#endif
+
+bool init_sdram() {
+    if (!init_fmc()) {
+        RAW_DIAG("error initialization FMC");
+        return false;
     }
 
-    /*Set refresh count*/
+    FMC_SDRAM_CommandTypeDef command;
+
+    /* Step 1: Enable SDRAM clock */
+
+    command.CommandMode = FMC_SDRAM_CMD_CLK_ENABLE;
+    command.CommandTarget = SDRAM_COMMAND_TARGET;
+    command.AutoRefreshNumber = 1;
+    command.ModeRegisterDefinition = 0;
+
+    if (HAL_SDRAM_SendCommand(&hsdram1, &command, 0x1000) != HAL_OK)
+        return false;
+
+    /* Step 2: Wait for SDRAM clock stabilization */
+
+    HAL_Delay(100);
+
+    /* Step 3: Precharge all banks */
+
+    command.CommandMode = FMC_SDRAM_CMD_PALL;
+    command.CommandTarget = SDRAM_COMMAND_TARGET;
+    command.AutoRefreshNumber = 1;
+    command.ModeRegisterDefinition = 0;
+
+    if (HAL_SDRAM_SendCommand(&hsdram1, &command, 0x1000) != HAL_OK)
+        return false;
+
+    /* Step 4: Perform 8 auto-refresh commands */
+
+    command.CommandMode = FMC_SDRAM_CMD_AUTOREFRESH_MODE;
+    command.CommandTarget = SDRAM_COMMAND_TARGET;
+    command.AutoRefreshNumber = SDRAM_AUTOREFRESH_NUM;
+    command.ModeRegisterDefinition = 0;
+
+    if (HAL_SDRAM_SendCommand(&hsdram1, &command, 0x1000) != HAL_OK)
+        return false;
+
+    /* Step 5: Program SDRAM mode register */
+
+    command.CommandMode = FMC_SDRAM_CMD_LOAD_MODE;
+    command.CommandTarget = SDRAM_COMMAND_TARGET;
+    command.AutoRefreshNumber = 1;
+    command.ModeRegisterDefinition = SDRAM_MODE_REGISTER;
+
+    if (HAL_SDRAM_SendCommand(&hsdram1, &command, 0x1000) != HAL_OK)
+        return false;
+
+    /* Step 6: Program SDRAM refresh counter */
+
     if (HAL_SDRAM_ProgramRefreshRate(&hsdram1, SDRAM_REFRESH_COUNT) != HAL_OK) {
-        RAW_DIAG("Error setting SDRAM refresh rate");
+        return false;
     }
-
-    /*write protection not activated*/
-    // if (HAL_SDRAM_WriteProtection_Disable(&hsdram1) != HAL_OK) {
-    //     RAW_DIAG("Error disabling SDRAM write protection %d");
-    // }
-
-    /*1 ms delay*/
-    HAL_Delay(1);
 
     /*RES interrupt enable*/
     __FMC_SDRAM_ENABLE_IT(hsdram1.Instance, FMC_SDRTR_REIE);
@@ -384,7 +520,7 @@ void init_sdram() {
 
     __FMC_ENABLE();
 
-    return;
+    return true;
 }
 
 void fmc_isr(void) { HAL_SDRAM_IRQHandler(&hsdram1); }

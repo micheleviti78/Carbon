@@ -23,7 +23,8 @@
 extern "C" {
 #endif
 
-void init_sdram();
+bool init_sdram();
+#define SDRAM_BANK1_ADDR 0xC0000000
 #define SDRAM_BANK2_ADDR 0xD0000000
 
 #ifdef __cplusplus

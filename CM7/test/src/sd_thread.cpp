@@ -31,9 +31,9 @@ static constexpr auto BUFFER_SIZE = uint32_t{1024};
 extern "C" {
 
 static uint8_t writeBuf[BUFFER_SIZE]
-    __attribute__((aligned(32), section(".sdram_bank2")));
+    __attribute__((aligned(32), section(".sdram_bank")));
 static uint8_t readBuf[BUFFER_SIZE]
-    __attribute__((aligned(32), section(".sdram_bank2")));
+    __attribute__((aligned(32), section(".sdram_bank")));
 static BSP_SD_CardInfo cardInfo;
 static BSP_SD_CardCID cardCID;
 

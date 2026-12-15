@@ -25,10 +25,6 @@ set(ARM_FLAGS
 
 set(CORE_CM7 ON)
 
-set(LDSCRIPT
-    ${PROJECT_ROOT_DIR}/CM7/STM32H747XIHx_FLASH_CM7.ld
-)
-
 # Hardware selection
 if(PORTENTA_H7 AND STM32H747_DISCO)
     message(FATAL_ERROR "Select only one hardware target!")
@@ -37,12 +33,28 @@ elseif(PORTENTA_H7)
     set(OPENOCD_CONFIG
         "${CMAKE_CURRENT_LIST_DIR}/../misc/openocd/portenta_h7.cfg"
     )
+    set(LINKER_HW_DEFINE PORTENTA_H7)
 elseif(STM32H747_DISCO)
     add_compile_definitions(STM32H747_DISCO)
     set(OPENOCD_CONFIG "board/stm32h747i-disco.cfg")
+    set(LINKER_HW_DEFINE STM32H747_DISCO)
 else()
     message(FATAL_ERROR "No hardware target selected!")
 endif()
+
+set(LINKER_SCRIPT
+    "${CMAKE_CURRENT_SOURCE_DIR}/STM32H747XIHx_FLASH_CM7.ld"
+)
+
+set(PREPROCESSED_LINKER_SCRIPT
+    "${CMAKE_CURRENT_BINARY_DIR}/STM32H747XIHx_FLASH_CM7_preprocessed.ld"
+)
+
+set(LDSCRIPT
+    ${PREPROCESSED_LINKER_SCRIPT}
+)
+
+set(LINKER_EXTRA_DEFINES)
 
 include_directories(${CMAKE_CURRENT_LIST_DIR}/conf)
 
@@ -59,33 +71,34 @@ elseif(HSEM_TEST)
     SET(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DHSEM_TEST")
     message("testing hsem interface")
 elseif(SD_TEST)
-    SET(SOURCE_MAIN 
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/main.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/test/src/main_thread_sd.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/test/src/sd_thread.c
-    ${CMAKE_CURRENT_LIST_DIR}/test/src/sd_thread.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/app_ethernet.c
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/ethernetif.c
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/lan8742.c
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/netif_conf.c)
+    SET(SOURCE_MAIN
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/main.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/test/src/main_thread_sd.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/test/src/sd_thread.c
+        ${CMAKE_CURRENT_LIST_DIR}/test/src/sd_thread.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/app_ethernet.c
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/ethernetif.c
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/lan8742.c
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/netif_conf.c)
     SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DSD_TEST")
     SET(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DSD_TEST")
     message("testing sd interface")
 elseif(SDRAM_TEST)
     SET(SOURCE_MAIN ${CMAKE_CURRENT_LIST_DIR}/test/src/main_sdram.cpp)
     SET(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} -DSDRAM_TEST")
-    SET(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DSDRAM_TEST") 
+    SET(CMAKE_C_FLAGS "${CMAKE_C_FLAGS} -DSDRAM_TEST")
+    list(APPEND LINKER_EXTRA_DEFINES -DSDRAM_TEST)
     message("testing sdram")
 else()
-    SET(SOURCE_MAIN 
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/main.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/main_thread.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/sd_thread.cpp 
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/app_ethernet.c
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/ethernetif.c
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/lan8742.c
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/netif_conf.c
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_thread.c)
+    SET(SOURCE_MAIN
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/main.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/main_thread.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/sd_thread.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/app_ethernet.c
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/ethernetif.c
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/lan8742.c
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/netif_conf.c
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_thread.c)
 endif(FIFO_TEST)
 
 SET(SOURCE
@@ -103,8 +116,8 @@ SET(SOURCE
     ${CMAKE_CURRENT_LIST_DIR}/core/src/diag_thread.cpp
     ${CMAKE_CURRENT_LIST_DIR}/core/src/matrix_display_spi.cpp
     ${CMAKE_CURRENT_LIST_DIR}/core/src/ftp_thread.cpp
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/mpcarbon.c  
-    ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/gccollect.c  
+    ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/mpcarbon.c
+    ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/gccollect.c
     ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/mphalport.c
     ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/mpthreadport.c
     ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/cortex_m7_get_sp.s
@@ -123,20 +136,44 @@ SET(STARTUP_SOURCE
     ${CMAKE_CURRENT_LIST_DIR}/startup/startup_stm32h747xihx.s
 )
 
+add_custom_command(
+    OUTPUT ${PREPROCESSED_LINKER_SCRIPT}
+
+    COMMAND ${CMAKE_C_COMPILER}
+    -E
+    -P
+    -x c
+    -D${LINKER_HW_DEFINE}
+    ${LINKER_EXTRA_DEFINES}
+    ${LINKER_SCRIPT}
+    -o ${PREPROCESSED_LINKER_SCRIPT}
+
+    DEPENDS ${LINKER_SCRIPT}
+
+    COMMENT "Preprocessing hardware-dependent linker script"
+    VERBATIM
+)
+
+add_custom_target(preprocess_linker_script
+    DEPENDS ${PREPROCESSED_LINKER_SCRIPT}
+)
+
 add_executable(${PROJECT_NAME} ${STARTUP_SOURCE} ${SOURCE_MAIN} ${SOURCE} ${COMMON_SOURCE})
+
+add_dependencies(${PROJECT_NAME} preprocess_linker_script)
 
 target_include_directories(${PROJECT_NAME}
     PUBLIC
     ${TARGET_INCLUDE}
 )
 
-target_link_libraries(${PROJECT_NAME} 
-    cmsis_${PROJECT_NAME} 
-    hal_${PROJECT_NAME} 
-    printf_${PROJECT_NAME} 
-    freertos_${PROJECT_NAME} 
-    lwip_${PROJECT_NAME} 
-    backtrace_${PROJECT_NAME} 
+target_link_libraries(${PROJECT_NAME}
+    cmsis_${PROJECT_NAME}
+    hal_${PROJECT_NAME}
+    printf_${PROJECT_NAME}
+    freertos_${PROJECT_NAME}
+    lwip_${PROJECT_NAME}
+    backtrace_${PROJECT_NAME}
     micropython_${PROJECT_NAME}
     fatfs_${PROJECT_NAME}
     ftp_${PROJECT_NAME}
@@ -145,7 +182,7 @@ target_link_libraries(${PROJECT_NAME}
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${ARM_SIZE_UTIL} ${PROJECT_NAME}.elf
     COMMAND ${ARM_OBJCOPY} -O binary ${PROJECT_NAME}.elf ${PROJECT_NAME}.bin
-    )
+)
 
 add_custom_target(flash_ocd)
 
@@ -154,7 +191,7 @@ add_dependencies(flash_ocd ${PROJECT_NAME})
 add_custom_command(
     TARGET flash_ocd
     COMMAND ${OPENOCD}
-            -f ${OPENOCD_CONFIG}
-            -c "program ${PROJECT_NAME}.bin reset exit ${FLASH_ADDRESS}"
+    -f ${OPENOCD_CONFIG}
+    -c "program ${PROJECT_NAME}.bin reset exit ${FLASH_ADDRESS}"
     VERBATIM
 )

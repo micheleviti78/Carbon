@@ -77,8 +77,16 @@ void MPU_Config(void) {
 
     /* Configure the MPU attributes as WT for SDRAM */
     MPU_InitStruct.Enable = MPU_REGION_ENABLE;
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
     MPU_InitStruct.BaseAddress = SDRAM_BANK2_ADDR;
     MPU_InitStruct.Size = MPU_REGION_SIZE_32MB;
+#endif
+#ifdef PORTENTA_H7
+#pragma message(">>> Building for PORTENTA H7 <<<")
+    MPU_InitStruct.BaseAddress = SDRAM_BANK1_ADDR;
+    MPU_InitStruct.Size = MPU_REGION_SIZE_8MB;
+#endif
     MPU_InitStruct.AccessPermission = MPU_REGION_FULL_ACCESS;
 #ifdef SDRAM_TEST
     MPU_InitStruct.IsBufferable = MPU_ACCESS_NOT_BUFFERABLE;

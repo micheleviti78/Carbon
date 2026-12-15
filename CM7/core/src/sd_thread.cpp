@@ -30,7 +30,7 @@ static char sdPath[4];
 static FATFS sdFATFS;
 
 static uint8_t workBuffer[_MAX_SS]
-    __attribute__((aligned(32), section(".sdram_bank2")));
+    __attribute__((aligned(32), section(".sdram_bank")));
 
 static BSP_SD_CardInfo cardInfo;
 static BSP_SD_CardCID cardCID;

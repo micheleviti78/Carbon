@@ -59,24 +59,27 @@ static void SystemClock_Config(void);
 
 #ifdef STM32H747_DISCO
 #pragma message(">>> Building for STM32H747-DISCO <<<")
-extern int __bss_end__;
-extern int _sdram_heap_start;
-extern int _sdram_heap_end;
-
-#define SDRAM_HEAP_REGION_SIZE 0x1400000UL /*"20 MB SDRAM Heap Region"*/
-
 #if SDRAM_TEST
-uint8_t AXI_RAM_Heap_Region[configTOTAL_HEAP_SIZE] __attribute__((aligned(4)));
-static const HeapRegion_t xHeapRegions[] = {
-    {(uint8_t *)&AXI_RAM_Heap_Region[0], configTOTAL_HEAP_SIZE},
-    {NULL, 0} /* Terminates the array. */
-};
 #else
+extern int __bss_end__;
+
+extern uint8_t _sdram_heap_region_start;
+extern uint8_t _sdram_heap_region_end;
+extern uint32_t _sdram_heap_region_size;
+
+#define SDRAM_HEAP_REGION_SIZE ((uint32_t)&_sdram_heap_region_size)
+
+// #if SDRAM_TEST
+// uint8_t AXI_RAM_Heap_Region[configTOTAL_HEAP_SIZE]
+// __attribute__((aligned(4))); static const HeapRegion_t xHeapRegions[] = {
+//     {(uint8_t *)&AXI_RAM_Heap_Region[0], configTOTAL_HEAP_SIZE},
+//     {NULL, 0} /* Terminates the array. */
+// };
+// #else
 /*Heap Regions*/
 uint8_t AXI_RAM_Heap_Region[configTOTAL_HEAP_SIZE] __attribute__((aligned(4)));
-size_t SD_RAM_Heap_Region_Size = SDRAM_HEAP_REGION_SIZE;
-uint8_t SD_RAM_Heap_Region[SDRAM_HEAP_REGION_SIZE]
-    __attribute__((aligned(32), section(".sdram_bank2_heap")));
+size_t SD_RAM_Heap_Region_Size = (size_t)&_sdram_heap_region_size;
+uint8_t *SD_RAM_Heap_Region = &_sdram_heap_region_start;
 static const HeapRegion_t xHeapRegions[] = {
     {(uint8_t *)&AXI_RAM_Heap_Region[0], configTOTAL_HEAP_SIZE},
     {(uint8_t *)&SD_RAM_Heap_Region[0], SDRAM_HEAP_REGION_SIZE},
@@ -206,38 +209,44 @@ void low_level_init() {
     RAW_DIAG(SYSTEM_DIAG "USB PHY initialized");
 #endif
 
-#ifdef STM32H747_DISCO
-#pragma message(">>> Building for STM32H747-DISCO <<<")
     /* init SDRAM */
     init_sdram();
     RAW_DIAG(SYSTEM_DIAG "SD RAM initialized");
 
 #if SDRAM_TEST
 #else
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
     /*Init Heap*/
     vPortDefineHeapRegions(xHeapRegions);
 
     RAW_DIAG(SYSTEM_DIAG "AXI RAM Heap %p, size %u bytes",
              &AXI_RAM_Heap_Region[0], configTOTAL_HEAP_SIZE);
     RAW_DIAG(SYSTEM_DIAG "SDRAM Heap %p, size %u bytes", SD_RAM_Heap_Region,
-             (unsigned)&_sdram_heap_end - (unsigned)&_sdram_heap_start);
+             (unsigned)&_sdram_heap_region_end -
+                 (unsigned)&_sdram_heap_region_start);
 
-    if (((unsigned)&_sdram_heap_end - (unsigned)&_sdram_heap_start) !=
-        SDRAM_HEAP_REGION_SIZE) {
+    if (((unsigned)&_sdram_heap_region_end -
+         (unsigned)&_sdram_heap_region_start) != SDRAM_HEAP_REGION_SIZE) {
         RAW_DIAG(SYSTEM_DIAG "ERROR SDRAM Heap is %u Byte",
-                 (unsigned)&_sdram_heap_end - (unsigned)&_sdram_heap_start);
+                 (unsigned)&_sdram_heap_region_end -
+                     (unsigned)&_sdram_heap_region_start);
         while (1) {
         };
     }
 
     RAW_DIAG(SYSTEM_DIAG "Heap initialized");
 #endif
+#endif
 
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
+#ifndef SDRAM_TEST
     /* true random generator init */
     carbon_rand_init();
 
     RAW_DIAG(SYSTEM_DIAG "Random generator initialized");
-
+#endif
     /* Initialize Pin needed by CM7 */
     BSP_LED_Init(LED_GREEN);
     BSP_LED_Init(LED_ORANGE);
@@ -249,19 +258,19 @@ void low_level_init() {
     RAW_DIAG(SYSTEM_DIAG "LED pins initialized");
 
     /*init fifos*/
-
+#ifndef SDRAM_TEST
     /*DIAG FIFO*/
     FIFO_INIT(diag)
 
     RAW_DIAG(SYSTEM_DIAG "Diag FIFO initialized");
-
+#endif
 #ifdef FREERTOS_USE_TRACE
     /*DIAG TRACE*/
     FIFO_INIT(trace)
 
     RAW_DIAG(SYSTEM_DIAG "Trace FIFO initialized");
 #endif
-
+#ifndef SDRAM_TEST
     if (BSP_SD_DetectITConfig(0) < 0) {
         RAW_DIAG(SYSTEM_DIAG "SD detection not set");
     } else {
@@ -271,6 +280,7 @@ void low_level_init() {
     RAW_DIAG(SYSTEM_DIAG "Initialization complete, synchronizing with CM4");
 
     setSyncFlag(SyncFlagBit::PeripherySync);
+#endif
 #endif
 }
 

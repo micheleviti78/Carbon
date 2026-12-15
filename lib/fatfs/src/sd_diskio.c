@@ -85,9 +85,9 @@
  */
 
 static uint8_t writeBuf[BLOCKSIZE]
-    __attribute__((aligned(32), section(".sdram_bank2")));
+    __attribute__((aligned(32), section(".sdram_bank")));
 static uint8_t readBuf[BLOCKSIZE]
-    __attribute__((aligned(32), section(".sdram_bank2")));
+    __attribute__((aligned(32), section(".sdram_bank")));
 
 /* Disk status */
 static volatile DSTATUS Stat = STA_NOINIT;

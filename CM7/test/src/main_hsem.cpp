@@ -30,9 +30,6 @@
 #define HSEM_ID_0 (0U) /* HW semaphore 0*/
 #endif
 
-// static uint32_t sdram_buf __attribute__((aligned(4),
-// section(".sdram_bank2")));
-
 #ifdef __cplusplus
 extern "C" {
 #endif

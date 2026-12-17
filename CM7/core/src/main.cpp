@@ -19,6 +19,10 @@
 #include <carbon/diag.hpp>
 #include <carbon/main_thread.hpp>
 
+#ifdef PORTENTA_H7
+#include <carbon/pin.hpp>
+#endif
+
 #include <stm32h7xx_hal.h>
 
 static MainThread mainThread;
@@ -43,18 +47,8 @@ int main(void) {
 
 #elifdef PORTENTA_H7
     while (1) {
-        HAL_GPIO_WritePin(GPIOK, GPIO_PIN_5, GPIO_PIN_RESET); // off
-        HAL_Delay(500);
-        HAL_GPIO_WritePin(GPIOK, GPIO_PIN_5, GPIO_PIN_SET); // on
-        HAL_Delay(500);
-        HAL_GPIO_WritePin(GPIOK, GPIO_PIN_6, GPIO_PIN_RESET); // off
-        HAL_Delay(500);
-        HAL_GPIO_WritePin(GPIOK, GPIO_PIN_6, GPIO_PIN_SET); // on
-        HAL_Delay(500);
-        HAL_GPIO_WritePin(GPIOK, GPIO_PIN_7, GPIO_PIN_RESET); // off
-        HAL_Delay(500);
-        HAL_GPIO_WritePin(GPIOK, GPIO_PIN_7, GPIO_PIN_SET); // on
-        HAL_Delay(500);
+        BSP_LED_Toggle(LED_GREEN);
+        HAL_Delay(1000);
     }
 #endif
 }

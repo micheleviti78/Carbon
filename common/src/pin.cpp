@@ -20,7 +20,8 @@
 #include <stm32h7xx_hal.h>
 
 extern "C" {
-
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
 #define LED1_GPIO_PORT GPIOI
 #define LED1_PIN GPIO_PIN_12
 
@@ -35,6 +36,25 @@ extern "C" {
 
 #define LEDx_GPIO_CLK_ENABLE() __HAL_RCC_GPIOI_CLK_ENABLE()
 #define LEDx_GPIO_CLK_DISABLE() __HAL_RCC_GPIOI_CLK_DISABLE()
+#endif
+
+#ifdef PORTENTA_H7
+#pragma message(">>> Building for PORTENTA H7 <<<")
+#define LED1_GPIO_PORT GPIOK
+#define LED1_PIN GPIO_PIN_6
+
+#define LED2_GPIO_PORT GPIOK
+#define LED2_PIN GPIO_PIN_5
+
+#define LED3_GPIO_PORT GPIOK
+#define LED3_PIN GPIO_PIN_5
+
+#define LED4_GPIO_PORT GPIOK
+#define LED4_PIN GPIO_PIN_7
+
+#define LEDx_GPIO_CLK_ENABLE() __HAL_RCC_GPIOK_CLK_ENABLE()
+#define LEDx_GPIO_CLK_DISABLE() __HAL_RCC_GPIOK_CLK_DISABLE()
+#endif
 
 static GPIO_TypeDef *LED_PORT[LEDn] = {LED1_GPIO_PORT, LED2_GPIO_PORT,
                                        LED3_GPIO_PORT, LED4_GPIO_PORT};

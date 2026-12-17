@@ -19,10 +19,6 @@
 #include <carbon/diag.hpp>
 #include <carbon/main_thread.hpp>
 
-#ifdef PORTENTA_H7
-#include <carbon/pin.hpp>
-#endif
-
 #include <stm32h7xx_hal.h>
 
 static MainThread mainThread;
@@ -34,7 +30,6 @@ extern "C" {
  * @retval int
  */
 int main(void) {
-#ifdef STM32H747_DISCO
     RAW_DIAG(SYSTEM_DIAG "CM7 ready");
 
     mainThread.start();
@@ -44,13 +39,6 @@ int main(void) {
     osKernelStart();
 
     RAW_DIAG(SYSTEM_DIAG "ERROR OS");
-
-#elifdef PORTENTA_H7
-    while (1) {
-        BSP_LED_Toggle(LED_GREEN);
-        HAL_Delay(1000);
-    }
-#endif
 }
 
 #ifdef USE_FULL_ASSERT

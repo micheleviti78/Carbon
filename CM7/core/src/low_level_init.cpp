@@ -57,8 +57,6 @@ void putchar_(char ch);
 
 static void SystemClock_Config(void);
 
-#ifdef STM32H747_DISCO
-#pragma message(">>> Building for STM32H747-DISCO <<<")
 #if SDRAM_TEST
 #else
 extern int __bss_end__;
@@ -69,13 +67,6 @@ extern uint32_t _sdram_heap_region_size;
 
 #define SDRAM_HEAP_REGION_SIZE ((uint32_t)&_sdram_heap_region_size)
 
-// #if SDRAM_TEST
-// uint8_t AXI_RAM_Heap_Region[configTOTAL_HEAP_SIZE]
-// __attribute__((aligned(4))); static const HeapRegion_t xHeapRegions[] = {
-//     {(uint8_t *)&AXI_RAM_Heap_Region[0], configTOTAL_HEAP_SIZE},
-//     {NULL, 0} /* Terminates the array. */
-// };
-// #else
 /*Heap Regions*/
 uint8_t AXI_RAM_Heap_Region[configTOTAL_HEAP_SIZE] __attribute__((aligned(4)));
 size_t SD_RAM_Heap_Region_Size = (size_t)&_sdram_heap_region_size;
@@ -85,7 +76,6 @@ static const HeapRegion_t xHeapRegions[] = {
     {(uint8_t *)&SD_RAM_Heap_Region[0], SDRAM_HEAP_REGION_SIZE},
     {NULL, 0} /* Terminates the array. */
 };
-#endif
 #endif
 
 void low_level_init() {
@@ -110,18 +100,6 @@ void low_level_init() {
     /* HAL low level init */
     HAL_Init();
 
-    // __HAL_RCC_GPIOK_CLK_ENABLE();
-
-    // GPIO_InitTypeDef GPIO_InitStruct{};
-    // GPIO_InitStruct.Pin = GPIO_PIN_5 | GPIO_PIN_6 | GPIO_PIN_7;
-    // GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-    // GPIO_InitStruct.Pull = GPIO_PULLUP;
-    // GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-    // HAL_GPIO_Init(GPIOK, &GPIO_InitStruct);
-
-    // HAL_GPIO_WritePin(GPIOK, GPIO_PIN_5, GPIO_PIN_SET); // off
-    // HAL_GPIO_WritePin(GPIOK, GPIO_PIN_6, GPIO_PIN_SET); // off
-    // HAL_GPIO_WritePin(GPIOK, GPIO_PIN_7, GPIO_PIN_SET); // off
 #ifdef PORTENTA_H7
 #pragma message(">>> Building for PORTENTA H7 <<<")
     HAL_StatusTypeDef initI2CRes = HAL_ERROR;
@@ -206,8 +184,6 @@ void low_level_init() {
 
 #if SDRAM_TEST
 #else
-#ifdef STM32H747_DISCO
-#pragma message(">>> Building for STM32H747-DISCO <<<")
     /*Init Heap*/
     vPortDefineHeapRegions(xHeapRegions);
 
@@ -228,17 +204,14 @@ void low_level_init() {
 
     RAW_DIAG(SYSTEM_DIAG "Heap initialized");
 #endif
-#endif
 
-#ifdef STM32H747_DISCO
-#pragma message(">>> Building for STM32H747-DISCO <<<")
 #ifndef SDRAM_TEST
     /* true random generator init */
     carbon_rand_init();
 
     RAW_DIAG(SYSTEM_DIAG "Random generator initialized");
 #endif
-#endif
+
     /* Initialize Pin needed by CM7 */
     BSP_LED_Init(LED_GREEN);
     BSP_LED_Init(LED_ORANGE);
@@ -249,8 +222,6 @@ void low_level_init() {
 
     RAW_DIAG(SYSTEM_DIAG "LED pins initialized");
 
-#ifdef STM32H747_DISCO
-#pragma message(">>> Building for STM32H747-DISCO <<<")
     /*init fifos*/
 #ifndef SDRAM_TEST
     /*DIAG FIFO*/
@@ -264,13 +235,15 @@ void low_level_init() {
 
     RAW_DIAG(SYSTEM_DIAG "Trace FIFO initialized");
 #endif
+
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
 #ifndef SDRAM_TEST
     if (BSP_SD_DetectITConfig(0) < 0) {
         RAW_DIAG(SYSTEM_DIAG "SD detection not set");
     } else {
         RAW_DIAG(SYSTEM_DIAG "SD detection set");
     }
-
     RAW_DIAG(SYSTEM_DIAG "Initialization complete, synchronizing with CM4");
 
     setSyncFlag(SyncFlagBit::PeripherySync);

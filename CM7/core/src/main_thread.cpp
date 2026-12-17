@@ -52,6 +52,8 @@ MainThread::MainThread()
 
 void MainThread::run() {
     diagThread.start();
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
 
     netif_config();
 #ifdef FREERTOS_USE_TRACE
@@ -79,6 +81,8 @@ void MainThread::run() {
     ftpThread.start();
 
     // tcpTestThread.start();
+
+#endif
 
     while (1) {
         BSP_LED_Toggle(LED_GREEN);

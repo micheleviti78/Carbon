@@ -886,10 +886,14 @@ void carbon_hw_ethernet_prepare_rx_desc(Eth_Handle *heth,
     WRITE_REG(dmarxdesc->DESC0, pBuffer1);
     WRITE_REG(dmarxdesc->DESC1, 0x0);
     WRITE_REG(dmarxdesc->DESC2, 0x0);
-    WRITE_REG(dmarxdesc->DESC3, ETH_DMARXNDESCRF_BUF1V | ETH_DMARXNDESCRF_IOC |
-                                    ETH_DMARXNDESCRF_OWN);
+
     WRITE_REG(dmarxdesc->BackupAddr0, pBuffer1);
     WRITE_REG(dmarxdesc->BackupAddr1, 0x0);
+
+    __DMB();
+
+    WRITE_REG(dmarxdesc->DESC3, ETH_DMARXNDESCRF_BUF1V | ETH_DMARXNDESCRF_IOC |
+                                    ETH_DMARXNDESCRF_OWN);
 }
 
 void carbon_hw_ethernet_start(Eth_Handle *heth) {
@@ -1320,10 +1324,10 @@ struct pbuf *carbon_lwip_low_level_input(struct netif *netif) {
 
     p = (struct pbuf *)custom_pbuf;
 
-    // osMutexWait(rx_ptk_mutex, osWaitForever);
+    osMutexWait(rx_ptk_mutex, osWaitForever);
     INCREASE_RX_POINTER(rx_desc_to_process);
     eth_handle.rxDescList.toProcessPointer = (uint32_t)rx_desc_to_process;
-    // osMutexRelease(rx_ptk_mutex);
+    osMutexRelease(rx_ptk_mutex);
 
     // DIAG(ETH_DIAG "new descr %p", rx_desc_to_process);
 
@@ -1351,6 +1355,9 @@ void carbon_lwip_prepare_rx_descriptor(uint32_t bufferPtr) {
         Error_Handler();
     }
     carbon_hw_ethernet_prepare_rx_desc(&eth_handle, tail_pointer, bufferPtr);
+
+    SCB_InvalidateDCache_by_Addr((uint32_t *)bufferPtr,
+                                 ETH_RX_BUFFER_SIZE_ALIGNED);
 
     /*issue a DMA transfer writing the new tail pointer */
     WRITE_REG(eth_handle.Instance->DMACRDTPR, (uint32_t)tail_pointer_increased);

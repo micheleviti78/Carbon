@@ -25,6 +25,15 @@ set(ARM_FLAGS
 
 set(CORE_CM7 ON)
 
+option(PORTENTA_H7 "Build for Arduino Portenta H7" OFF)
+option(STM32H747_DISCO "Build for STM32H747-DISCO" OFF)
+
+if(PORTENTA_H7)
+    message(STATUS "Selected hardware: PORTENTA H7")
+else()
+    message(STATUS "Selected hardware: STM32H747-DISCO")
+endif()
+
 # Hardware selection
 if(PORTENTA_H7 AND STM32H747_DISCO)
     message(FATAL_ERROR "Select only one hardware target!")

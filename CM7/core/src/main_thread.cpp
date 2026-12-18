@@ -52,14 +52,14 @@ MainThread::MainThread()
 
 void MainThread::run() {
     diagThread.start();
-#ifdef STM32H747_DISCO
-#pragma message(">>> Building for STM32H747-DISCO <<<")
 
     netif_config();
+
 #ifdef FREERTOS_USE_TRACE
     traceThread.start();
 #endif
-
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
     /*init matrix display spi*/
     if (getDisplayMatrixSpi().init()) {
         Error_Handler();
@@ -73,17 +73,19 @@ void MainThread::run() {
         DIAG(SYSTEM_DIAG "error transmitting the data");
 #endif
     sdThread.start();
+#endif
 
     osDelay(200);
 
     start_micropython();
 
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
     ftpThread.start();
-
-    // tcpTestThread.start();
-
 #endif
-
+#if 0
+    tcpTestThread.start();
+#endif
     while (1) {
         BSP_LED_Toggle(LED_GREEN);
         osDelay(1000);

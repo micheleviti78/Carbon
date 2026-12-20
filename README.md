@@ -1,16 +1,16 @@
 # Carbon
 
-**A dual-core embedded software platform for the STM32H747I-DISCO.**
+**A dual-core embedded software platform for the STM32H747 MCU**
 
-Carbon is an embedded software platform built around the **STM32H747I-DISCO** development board. It provides the software foundation for a larger embedded application, combining real-time processing, inter-processor communication, networking, storage and hardware abstraction.
+Carbon is an embedded software platform built around the STM32H747 microcontroller. It currently supports two hardware platforms: the STM32H747I-DISCO development board and the Arduino Portenta H7.
 
-The firmware is organized into two cooperating projects targeting the STM32H747's ARM Cortex-M7 and Cortex-M4 cores. Both processors run their own firmware image and can coordinate through a shared-memory inter-processor communication (IPC) infrastructure.
+The firmware is organized into two cooperating projects targeting the STM32H747's ARM Cortex-M7 and Cortex-M4 cores. Each processor runs its own firmware image, with both cores coordinating through a shared-memory inter-processor communication (IPC) infrastructure.
 
-Built on FreeRTOS, Carbon integrates a collection of embedded middleware and libraries, including LwIP, FatFs and MicroPython. It also provides reusable infrastructure for diagnostics, hardware access and application development.
+Built on FreeRTOS, Carbon integrates a collection of embedded middleware and libraries, including LwIP, FatFs and MicroPython. It also provides reusable infrastructure for diagnostics, hardware abstraction, networking, storage and application development.
 
-Carbon is an evolving platform: some components are already implemented and operational, while others provide extension points for future application functionality.
+The platform is designed to provide a flexible foundation for more complex embedded applications, combining real-time processing, connectivity and high-level scripting capabilities within a dual-core architecture.
 
-Porting to the **Arduino Portenta H7** is currently ongoing. The goal is to extend Carbon's hardware support while preserving its dual-core architecture and core software components.
+Carbon is an evolving platform. Its core infrastructure and hardware support are operational, while additional components and application-level functionality continue to be developed.
 
 ## Features
 
@@ -26,20 +26,25 @@ Porting to the **Arduino Portenta H7** is currently ongoing. The goal is to exte
 - **Hardware support:** STM32 HAL, CMSIS and board-specific peripheral support.
 - **Build system:** CMake-based configuration and compilation.
 
-## Hardware Platform
+## Hardware Platforms
 
-Carbon primarily targets the **STM32H747I-DISCO** development board, based on the STM32H747 dual-core microcontroller.
+Carbon supports two hardware platforms based on the **STM32H747** dual-core microcontroller:
 
-The microcontroller integrates two independent ARM Cortex processors:
+- **STM32H747I-DISCO** – STMicroelectronics Discovery development board.
+- **Arduino Portenta H7** – compact embedded computing platform.
+
+Both platforms feature the same dual-core architecture, integrating two ARM Cortex processors:
 
 | Core | Processor | Firmware project |
 | :--- | :--- | :--- |
 | CM7 | ARM Cortex-M7 | `CM7/` |
 | CM4 | ARM Cortex-M4 | `CM4/` |
 
-Each processor has its own execution environment and firmware image. The two cores can cooperate through shared hardware resources, including the shared-memory IPC infrastructure.
+Each processor runs its own firmware image and has an independent execution environment. The two cores cooperate through shared hardware resources, including a shared-memory inter-processor communication (IPC) infrastructure.
 
-The architecture allows computational and application responsibilities to be distributed between the processors while maintaining a common codebase for shared definitions and infrastructure.
+The architecture allows computational and application responsibilities to be distributed between the processors while maintaining a common codebase for shared definitions, core infrastructure and middleware.
+
+Hardware-specific functionality is encapsulated to accommodate the differences between the supported development boards.
 
 ## Architecture
 
@@ -239,7 +244,7 @@ The toolchain configuration is intended for the local development environment.
 
 ```bash
 mkdir build && cd build
-cmake .. -DSTM32H747_DISCO=ON
+cmake ..
 ```
 
 ### Build
@@ -248,14 +253,36 @@ cmake .. -DSTM32H747_DISCO=ON
 make
 ```
 
-### Firmware flashing
+## Flashing the Firmware
+
+After compilation, four directories are generated in the project root:
+
+```text
+PORTENTA_H7_CM4/
+PORTENTA_H7_CM7/
+STM32H747_DISCO_CM4/
+STM32H747_DISCO_CM7/
+```
+
+Each directory contains the compiled firmware binaries and Makefile targets for the corresponding processor core (CM4 or CM7) and hardware platform.
+
+To flash the firmware, navigate to the respective build directories and execute `make flash_ocd`.
+
+For example, to flash a **Portenta H7**:
 
 ```bash
-cd CM7
+cd PORTENTA_H7_CM7/
 make flash_ocd
-cd ../CM4
+
+cd ../PORTENTA_H7_CM4/
 make flash_ocd
 ```
+
+The CM7 firmware is flashed first, followed by the CM4 firmware.
+
+For the **STM32H747-DISCO**, use the corresponding `STM32H747_DISCO_CM7/` and `STM32H747_DISCO_CM4/` directories.
+
+
 
 For additional build options and generated artifact locations, consult the corresponding CMake configuration files.
 

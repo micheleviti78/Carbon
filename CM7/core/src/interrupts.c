@@ -254,7 +254,8 @@ void HSEM1_IRQHandler(void) { hsem_isr(); }
 #if !defined FIFO_TEST && !defined HSEM_TEST && !defined SDRAM_TEST
 void ETH_IRQHandler(void) { carbon_hw_ethernet_isr(); }
 #endif
-
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
 /**
  * @brief This function handles SDMMC1
  */
@@ -266,7 +267,15 @@ void SDMMC1_IRQHandler(void) { BSP_SD_IRQHandler(0); }
  */
 
 void EXTI9_5_IRQHandler(void) { HAL_EXTI_IRQHandler(&hsd_exti[0]); }
+#endif
+#ifdef PORTENTA_H7
+#pragma message(">>> Building for PORTENTA H7 <<<")
+/**
+ * @brief This function handles SDMMC1
+ */
 
+void SDMMC2_IRQHandler(void) { BSP_SD_IRQHandler(0); }
+#endif
 /**
  * @brief This function handles DMA1 stream0 global interrupt.
  */

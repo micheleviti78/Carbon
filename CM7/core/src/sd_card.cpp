@@ -129,21 +129,8 @@ static void detect_pin_suppression_callback(TIM_HandleTypeDef *handle);
 static void detect_pin_check_stability();
 static void detect_pin_check_stability_callback(TIM_HandleTypeDef *handle);
 
-#if (USE_HAL_SD_REGISTER_CALLBACKS == 1)
-/* Is Msp Callbacks registered   */
-static uint32_t IsMspCallbacksValid[SD_INSTANCES_NBR] = {0};
-#endif
-
 static void SD_MspInit(SD_HandleTypeDef *hsd);
 static void SD_MspDeInit(SD_HandleTypeDef *hsd);
-#if (USE_HAL_SD_REGISTER_CALLBACKS == 1)
-static void SD_AbortCallback(SD_HandleTypeDef *hsd);
-static void SD_TxCpltCallback(SD_HandleTypeDef *hsd);
-static void SD_RxCpltCallback(SD_HandleTypeDef *hsd);
-#if (USE_SD_TRANSCEIVER > 0U)
-static void SD_DriveTransceiver_1_8V_Callback(FlagStatus status);
-#endif
-#endif /* (USE_HAL_SD_REGISTER_CALLBACKS == 1)   */
 static void SD_EXTI_Callback(void);
 /**
  * @}
@@ -159,89 +146,41 @@ static void SD_EXTI_Callback(void);
  * @retval BSP status
  */
 int32_t BSP_SD_Init(uint32_t Instance) {
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
     semDetect.acquire();
 
-    int32_t ret = BSP_ERROR_NONE;
     GPIO_InitTypeDef gpio_init_structure;
 
     if (Instance >= SD_INSTANCES_NBR) {
-        ret = BSP_ERROR_WRONG_PARAM;
-    } else {
-        /* Configure Input mode for SD detection pin */
-        SD_DETECT_GPIO_CLK_ENABLE();
-        gpio_init_structure.Pin = SD_DETECT_PIN;
-        gpio_init_structure.Pull = GPIO_PULLUP;
-        gpio_init_structure.Speed = GPIO_SPEED_FREQ_HIGH;
-        gpio_init_structure.Mode = GPIO_MODE_INPUT;
-        HAL_GPIO_Init(SD_DETECT_GPIO_PORT, &gpio_init_structure);
-
-        if (BSP_SD_IsDetected(Instance) != SD_PRESENT) {
-            ret = BSP_ERROR_UNKNOWN_COMPONENT;
-        } else {
-#if (USE_HAL_SD_REGISTER_CALLBACKS == 1)
-            /* Register the SD MSP Callbacks */
-            if (IsMspCallbacksValid[Instance] == 0UL) {
-                if (BSP_SD_RegisterDefaultMspCallbacks(Instance) !=
-                    BSP_ERROR_NONE) {
-                    ret = BSP_ERROR_PERIPH_FAILURE;
-                }
-            }
-#else
-            /* Msp SD initialization */
-            SD_MspInit(&hsd_sdmmc[Instance]);
-#endif /* USE_HAL_SD_REGISTER_CALLBACKS   */
-
-            if (ret == BSP_ERROR_NONE) {
-                /* HAL SD initialization and Enable wide operation   */
-                if (MX_SDMMC1_SD_Init(&hsd_sdmmc[Instance]) != HAL_OK) {
-                    ret = BSP_ERROR_PERIPH_FAILURE;
-                }
-#if (USE_SD_BUS_WIDE_4B > 0)
-                else if (HAL_SD_ConfigWideBusOperation(&hsd_sdmmc[Instance],
-                                                       SDMMC_BUS_WIDE_4B) !=
-                         HAL_OK) {
-                    ret = BSP_ERROR_PERIPH_FAILURE;
-                }
-#endif
-                else {
-                    /* Switch to High Speed mode if the card support this mode
-                     */
-                    (void)HAL_SD_ConfigSpeedBusOperation(&hsd_sdmmc[Instance],
-                                                         SDMMC_SPEED_MODE_HIGH);
-
-#if (USE_HAL_SD_REGISTER_CALLBACKS == 1)
-                    /* Register SD TC, HT and Abort callbacks */
-                    if (HAL_SD_RegisterCallback(&hsd_sdmmc[Instance],
-                                                HAL_SD_TX_CPLT_CB_ID,
-                                                SD_TxCpltCallback) != HAL_OK) {
-                        ret = BSP_ERROR_PERIPH_FAILURE;
-                    } else if (HAL_SD_RegisterCallback(
-                                   &hsd_sdmmc[Instance], HAL_SD_RX_CPLT_CB_ID,
-                                   SD_RxCpltCallback) != HAL_OK) {
-                        ret = BSP_ERROR_PERIPH_FAILURE;
-                    } else if (HAL_SD_RegisterCallback(
-                                   &hsd_sdmmc[Instance], HAL_SD_ABORT_CB_ID,
-                                   SD_AbortCallback) != HAL_OK) {
-                        ret = BSP_ERROR_PERIPH_FAILURE;
-                    } else {
-#if (USE_SD_TRANSCEIVER != 0U)
-                        if (HAL_SD_RegisterTransceiverCallback(
-                                &hsd_sdmmc[Instance],
-                                SD_DriveTransceiver_1_8V_Callback) != HAL_OK) {
-                            ret = BSP_ERROR_PERIPH_FAILURE;
-                        }
-#endif
-                    }
-#endif /* USE_HAL_SD_REGISTER_CALLBACKS */
-                }
-            }
-        }
+        return BSP_ERROR_WRONG_PARAM;
     }
+    /* Configure Input mode for SD detection pin */
+    SD_DETECT_GPIO_CLK_ENABLE();
+    gpio_init_structure.Pin = SD_DETECT_PIN;
+    gpio_init_structure.Pull = GPIO_PULLUP;
+    gpio_init_structure.Speed = GPIO_SPEED_FREQ_HIGH;
+    gpio_init_structure.Mode = GPIO_MODE_INPUT;
+    HAL_GPIO_Init(SD_DETECT_GPIO_PORT, &gpio_init_structure);
+
+#endif
+
+    if (BSP_SD_IsDetected(Instance) != SD_PRESENT) {
+        return BSP_ERROR_UNKNOWN_COMPONENT;
+    }
+
+    SD_MspInit(&hsd_sdmmc[Instance]);
+
+    /* HAL SD initialization and Enable wide operation   */
+    if (MX_SDMMC_SD_Init(&hsd_sdmmc[Instance]) != HAL_OK) {
+        return BSP_ERROR_PERIPH_FAILURE;
+    }
+    RAW_DIAG("madonna somara");
 
     semDMARX.init();
     semDMATX.init();
 
-    return ret;
+    return HAL_OK;
 }
 
 /**
@@ -264,7 +203,8 @@ int32_t BSP_SD_DeInit(uint32_t Instance) {
         } else {
             /* SD detection pin configuration */
             // gpio_init_structure.Pin = SD_DETECT_PIN;
-            // HAL_GPIO_DeInit(SD_DETECT_GPIO_PORT, gpio_init_structure.Pin);
+            // HAL_GPIO_DeInit(SD_DETECT_GPIO_PORT,
+            // gpio_init_structure.Pin);
             /* Msp SD de-initialization */
 #if (USE_HAL_SD_REGISTER_CALLBACKS == 0)
             SD_MspDeInit(&hsd_sdmmc[Instance]);
@@ -280,26 +220,33 @@ int32_t BSP_SD_DeInit(uint32_t Instance) {
  * @param  hsd SD handle
  * @retval HAL status
  */
-__weak HAL_StatusTypeDef MX_SDMMC1_SD_Init(SD_HandleTypeDef *hsd) {
+HAL_StatusTypeDef MX_SDMMC_SD_Init(SD_HandleTypeDef *hsd) {
     HAL_StatusTypeDef ret = HAL_OK;
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
     /* uSD device interface configuration */
     hsd->Instance = SDMMC1;
     hsd->Init.ClockEdge = SDMMC_CLOCK_EDGE_RISING;
     hsd->Init.ClockPowerSave = SDMMC_CLOCK_POWER_SAVE_DISABLE;
-#if (USE_SD_BUS_WIDE_4B > 0)
     hsd->Init.BusWide = SDMMC_BUS_WIDE_4B;
-#else
-    hsd->Init.BusWide = SDMMC_BUS_WIDE_1B;
-#endif
     hsd->Init.HardwareFlowControl = SDMMC_HARDWARE_FLOW_CONTROL_ENABLE;
-#if (USE_SD_TRANSCEIVER > 0)
-    hsd->Init.TranceiverPresent = SDMMC_TRANSCEIVER_PRESENT;
-#endif /*USE_SD_TRANSCEIVER*/
-#if (USE_SD_HIGH_PERFORMANCE > 0)
     hsd->Init.ClockDiv = SDMMC_HSpeed_CLK_DIV;
-#else
-    hsd->Init.ClockDiv = SDMMC_NSpeed_CLK_DIV;
-#endif /*USE_SD_HIGH_PERFORMANCE*/
+#endif
+#ifdef PORTENTA_H7
+#pragma message(">>> Building for PORTENTA H7 <<<")
+    /* uSD device interface configuration */
+    hsd->Instance = SDMMC2;
+
+    /* if CLKDIV = 0 then SDMMC Clock frequency = SDMMC Kernel Clock
+       else SDMMC Clock frequency = SDMMC Kernel Clock / [2 * CLKDIV].
+    */
+    /* Code for high performance */
+    hsd->Init.ClockDiv = SDMMC_HSpeed_CLK_DIV;
+    hsd->Init.ClockPowerSave = SDMMC_CLOCK_POWER_SAVE_DISABLE;
+    hsd->Init.ClockEdge = SDMMC_CLOCK_EDGE_RISING;
+    hsd->Init.HardwareFlowControl = SDMMC_HARDWARE_FLOW_CONTROL_ENABLE;
+    hsd->Init.BusWide = SDMMC_BUS_WIDE_4B;
+#endif
 
     /* HAL SD initialization   */
     if (HAL_SD_Init(hsd) != HAL_OK) {
@@ -308,64 +255,6 @@ __weak HAL_StatusTypeDef MX_SDMMC1_SD_Init(SD_HandleTypeDef *hsd) {
 
     return ret;
 }
-
-#if (USE_HAL_SD_REGISTER_CALLBACKS == 1)
-/**
- * @brief Default BSP SD Msp Callbacks
- * @param Instance      SD Instance
- * @retval BSP status
- */
-int32_t BSP_SD_RegisterDefaultMspCallbacks(uint32_t Instance) {
-    int32_t ret = BSP_ERROR_NONE;
-
-    if (Instance >= SD_INSTANCES_NBR) {
-        ret = BSP_ERROR_WRONG_PARAM;
-    } else {
-        /* Register MspInit/MspDeInit Callbacks */
-        if (HAL_SD_RegisterCallback(&hsd_sdmmc[Instance], HAL_SD_MSP_INIT_CB_ID,
-                                    SD_MspInit) != HAL_OK) {
-            ret = BSP_ERROR_PERIPH_FAILURE;
-        } else if (HAL_SD_RegisterCallback(&hsd_sdmmc[Instance],
-                                           HAL_SD_MSP_DEINIT_CB_ID,
-                                           SD_MspDeInit) != HAL_OK) {
-            ret = BSP_ERROR_PERIPH_FAILURE;
-        } else {
-            IsMspCallbacksValid[Instance] = 1U;
-        }
-    }
-    /* Return BSP status */
-    return ret;
-}
-
-/**
- * @brief BSP SD Msp Callback registering
- * @param Instance     SD Instance
- * @param CallBacks    pointer to MspInit/MspDeInit callbacks functions
- * @retval BSP status
- */
-int32_t BSP_SD_RegisterMspCallbacks(uint32_t Instance, BSP_SD_Cb_t *CallBacks) {
-    int32_t ret = BSP_ERROR_NONE;
-
-    if (Instance >= SD_INSTANCES_NBR) {
-        ret = BSP_ERROR_WRONG_PARAM;
-    } else {
-        /* Register MspInit/MspDeInit Callbacks */
-        if (HAL_SD_RegisterCallback(&hsd_sdmmc[Instance], HAL_SD_MSP_INIT_CB_ID,
-                                    CallBacks->pMspInitCb) != HAL_OK) {
-            ret = BSP_ERROR_PERIPH_FAILURE;
-        } else if (HAL_SD_RegisterCallback(&hsd_sdmmc[Instance],
-                                           HAL_SD_MSP_DEINIT_CB_ID,
-                                           CallBacks->pMspDeInitCb) != HAL_OK) {
-            ret = BSP_ERROR_PERIPH_FAILURE;
-        } else {
-            IsMspCallbacksValid[Instance] = 1U;
-        }
-    }
-
-    /* Return BSP status */
-    return ret;
-}
-#endif /* (USE_HAL_SD_REGISTER_CALLBACKS == 1) */
 
 /**
  * @brief  Configures Interrupt mode for SD detection pin.
@@ -456,11 +345,14 @@ void BSP_SD_DetectCallback(uint32_t Instance) {
 }
 
 /**
- * @brief  Detects if SD card is correctly plugged in the memory slot or not.
+ * @brief  Detects if SD card is correctly plugged in the memory slot or
+ * not.
  * @param Instance  SD Instance
  * @retval Returns if SD is detected or not
  */
 int32_t BSP_SD_IsDetected(uint32_t Instance) {
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
     int32_t ret = BSP_ERROR_UNKNOWN_FAILURE;
 
     if (Instance >= SD_INSTANCES_NBR) {
@@ -477,6 +369,11 @@ int32_t BSP_SD_IsDetected(uint32_t Instance) {
     }
 
     return ret;
+#endif
+#ifdef PORTENTA_H7
+#pragma message(">>> Building for PORTENTA H7 <<<")
+    return (int32_t)SD_PRESENT;
+#endif
 }
 
 /**
@@ -552,7 +449,8 @@ int32_t BSP_SD_WriteBlocks(uint32_t Instance, uint32_t *pData,
 }
 
 /**
- * @brief  Reads block(s) from a specified address in an SD card, in DMA mode.
+ * @brief  Reads block(s) from a specified address in an SD card, in DMA
+ * mode.
  * @param  Instance   SD Instance
  * @param  pData      Pointer to the buffer that will contain the data to
  * transmit
@@ -729,10 +627,10 @@ int32_t BSP_SD_Erase(uint32_t Instance, uint32_t BlockIdx, uint32_t BlocksNbr) {
  *            @arg  SD_TRANSFER_BUSY: Data transfer is acting
  */
 int32_t BSP_SD_GetCardState(uint32_t Instance) {
-    return (int32_t)(
-        (HAL_SD_GetCardState(&hsd_sdmmc[Instance]) == HAL_SD_CARD_TRANSFER)
-            ? SD_TRANSFER_OK
-            : SD_TRANSFER_BUSY);
+    return (int32_t)((HAL_SD_GetCardState(&hsd_sdmmc[Instance]) ==
+                      HAL_SD_CARD_TRANSFER)
+                         ? SD_TRANSFER_OK
+                         : SD_TRANSFER_BUSY);
 }
 
 /**
@@ -912,63 +810,93 @@ static void SD_EXTI_Callback(void) { BSP_SD_DetectCallback(0); }
  */
 static void SD_MspInit(SD_HandleTypeDef *hsd) {
     GPIO_InitTypeDef gpio_init_structure;
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
 
-    if (hsd == &hsd_sdmmc[0]) {
-#if (USE_SD_BUS_WIDE_4B > 0)
-        /* SD pins are in conflict with Camera pins on the Disco board
-        therefore Camera must be power down before using the BSP SD
-        To power down the camera , Set GPIOJ pin 14 to high
-        */
+    /* SD pins are in conflict with Camera pins on the Disco board
+    therefore Camera must be power down before using the BSP SD
+    To power down the camera , Set GPIOJ pin 14 to high
+    */
 
-        /* Enable GPIO J clock */
-        __HAL_RCC_GPIOJ_CLK_ENABLE();
+    /* Enable GPIO J clock */
+    __HAL_RCC_GPIOJ_CLK_ENABLE();
 
-        gpio_init_structure.Pin = GPIO_PIN_14;
-        gpio_init_structure.Mode = GPIO_MODE_OUTPUT_PP;
-        gpio_init_structure.Pull = GPIO_NOPULL;
-        gpio_init_structure.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-        HAL_GPIO_Init(GPIOJ, &gpio_init_structure);
+    gpio_init_structure.Pin = GPIO_PIN_14;
+    gpio_init_structure.Mode = GPIO_MODE_OUTPUT_PP;
+    gpio_init_structure.Pull = GPIO_NOPULL;
+    gpio_init_structure.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+    HAL_GPIO_Init(GPIOJ, &gpio_init_structure);
 
-        /* Set the camera POWER_DOWN pin (active high) */
-        HAL_GPIO_WritePin(GPIOJ, GPIO_PIN_14, GPIO_PIN_SET);
+    /* Set the camera POWER_DOWN pin (active high) */
+    HAL_GPIO_WritePin(GPIOJ, GPIO_PIN_14, GPIO_PIN_SET);
+
+    /* Enable SDIO clock */
+    __HAL_RCC_SDMMC1_CLK_ENABLE();
+
+    /* Enable GPIOs clock */
+    __HAL_RCC_GPIOC_CLK_ENABLE();
+    __HAL_RCC_GPIOD_CLK_ENABLE();
+
+    /* Common GPIO configuration */
+    gpio_init_structure.Mode = GPIO_MODE_AF_PP;
+    gpio_init_structure.Pull = GPIO_PULLUP;
+    gpio_init_structure.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+    gpio_init_structure.Alternate = GPIO_AF12_SDIO1;
+
+    /**SDMMC1 GPIO Configuration
+     PC10     ------> SDMMC1_D2
+     PC11     ------> SDMMC1_D3
+     PC12     ------> SDMMC1_CK
+     PD2     ------> SDMMC1_CMD
+     PC8     ------> SDMMC1_D0
+     PC9     ------> SDMMC1_D1
+     */
+    gpio_init_structure.Pin =
+        GPIO_PIN_8 | GPIO_PIN_9 | GPIO_PIN_10 | GPIO_PIN_11 | GPIO_PIN_12;
+
+    HAL_GPIO_Init(GPIOC, &gpio_init_structure);
+
+    /* GPIOD configuration */
+    gpio_init_structure.Pin = GPIO_PIN_2;
+    HAL_GPIO_Init(GPIOD, &gpio_init_structure);
+
+    /* NVIC configuration for SDIO interrupts */
+    HAL_NVIC_SetPriority(SDMMC1_IRQn, BSP_SD_IT_PRIORITY, 0);
+    HAL_NVIC_EnableIRQ(SDMMC1_IRQn);
 #endif
+#ifdef PORTENTA_H7
+#pragma message(">>> Building for PORTENTA H7 <<<")
+    /* Peripheral clock enable */
+    __HAL_RCC_SDMMC2_CLK_ENABLE();
 
-        /* Enable SDIO clock */
-        __HAL_RCC_SDMMC1_CLK_ENABLE();
+    __HAL_RCC_GPIOB_CLK_ENABLE();
+    __HAL_RCC_GPIOD_CLK_ENABLE();
+    /**SDMMC2 GPIO Configuration
+    PB4 (NJTRST)     ------> SDMMC2_D3
+    PD6     ------> SDMMC2_CK
+    PB3 (JTDO/TRACESWO)     ------> SDMMC2_D2
+    PD7     ------> SDMMC2_CMD
+    PB15     ------> SDMMC2_D1
+    PB14     ------> SDMMC2_D0
+    */
+    gpio_init_structure.Pin =
+        GPIO_PIN_4 | GPIO_PIN_3 | GPIO_PIN_15 | GPIO_PIN_14;
+    gpio_init_structure.Mode = GPIO_MODE_AF_PP;
+    gpio_init_structure.Pull = GPIO_NOPULL;
+    gpio_init_structure.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+    gpio_init_structure.Alternate = GPIO_AF9_SDIO2;
+    HAL_GPIO_Init(GPIOB, &gpio_init_structure);
 
-        /* Enable GPIOs clock */
-        __HAL_RCC_GPIOB_CLK_ENABLE();
-        __HAL_RCC_GPIOC_CLK_ENABLE();
-        __HAL_RCC_GPIOD_CLK_ENABLE();
+    gpio_init_structure.Pin = GPIO_PIN_6 | GPIO_PIN_7;
+    gpio_init_structure.Mode = GPIO_MODE_AF_PP;
+    gpio_init_structure.Pull = GPIO_NOPULL;
+    gpio_init_structure.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+    gpio_init_structure.Alternate = GPIO_AF11_SDIO2;
+    HAL_GPIO_Init(GPIOD, &gpio_init_structure);
 
-        /* Common GPIO configuration */
-        gpio_init_structure.Mode = GPIO_MODE_AF_PP;
-        gpio_init_structure.Pull = GPIO_PULLUP;
-        gpio_init_structure.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
-        gpio_init_structure.Alternate = GPIO_AF12_SDIO1;
-
-#if (USE_SD_BUS_WIDE_4B > 0)
-        /* SDMMC GPIO CLKIN PB8, D0 PC8, D1 PC9, D2 PC10, D3 PC11, CK PC12,
-         * CMD PD2 */
-        /* GPIOC configuration */
-        gpio_init_structure.Pin =
-            GPIO_PIN_8 | GPIO_PIN_9 | GPIO_PIN_10 | GPIO_PIN_11 | GPIO_PIN_12;
-#else
-        /* SDMMC GPIO CLKIN PB8, D0 PC8, CK PC12, CMD PD2 */
-        /* GPIOC configuration */
-        gpio_init_structure.Pin = GPIO_PIN_8 | GPIO_PIN_12;
+    HAL_NVIC_SetPriority(SDMMC2_IRQn, 12, 0);
+    HAL_NVIC_EnableIRQ(SDMMC2_IRQn);
 #endif
-
-        HAL_GPIO_Init(GPIOC, &gpio_init_structure);
-
-        /* GPIOD configuration */
-        gpio_init_structure.Pin = GPIO_PIN_2;
-        HAL_GPIO_Init(GPIOD, &gpio_init_structure);
-
-        /* NVIC configuration for SDIO interrupts */
-        HAL_NVIC_SetPriority(SDMMC1_IRQn, BSP_SD_IT_PRIORITY, 0);
-        HAL_NVIC_EnableIRQ(SDMMC1_IRQn);
-    }
 }
 
 /**
@@ -988,7 +916,6 @@ static void SD_MspDeInit(SD_HandleTypeDef *hsd) {
         /* Disable SDMMC1 clock */
         __HAL_RCC_SDMMC1_CLK_DISABLE();
 
-#if (USE_SD_BUS_WIDE_4B > 0)
         /* GPIOJ configuration */
         gpio_init_structure.Pin = GPIO_PIN_14;
         HAL_GPIO_DeInit(GPIOJ, gpio_init_structure.Pin);
@@ -996,9 +923,7 @@ static void SD_MspDeInit(SD_HandleTypeDef *hsd) {
         /* GPIOC configuration */
         gpio_init_structure.Pin =
             GPIO_PIN_8 | GPIO_PIN_9 | GPIO_PIN_10 | GPIO_PIN_11 | GPIO_PIN_12;
-#else
-        gpio_init_structure.Pin = GPIO_PIN_8 | GPIO_PIN_12;
-#endif
+
         HAL_GPIO_DeInit(GPIOC, gpio_init_structure.Pin);
 
         /* GPIOD configuration */

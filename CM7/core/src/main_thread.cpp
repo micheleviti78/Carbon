@@ -72,19 +72,17 @@ void MainThread::run() {
     if (getDisplayMatrixSpi().DMATransmit(&buffer3, 1))
         DIAG(SYSTEM_DIAG "error transmitting the data");
 #endif
-    sdThread.start();
 #endif
+    sdThread.start();
 
     osDelay(200);
 
     start_micropython();
 
-#ifdef STM32H747_DISCO
-#pragma message(">>> Building for STM32H747-DISCO <<<")
     ftpThread.start();
-#endif
+
 #if 0
-    tcpTestThread.start();
+        tcpTestThread.start();
 #endif
     while (1) {
         BSP_LED_Toggle(LED_GREEN);

@@ -138,7 +138,7 @@ void BSP_SD_WriteCpltCallback(uint32_t Instance);
 void BSP_SD_ReadCpltCallback(uint32_t Instance);
 void BSP_SD_DetectCallback(uint32_t Instance);
 void HAL_SD_DriveTransciver_1_8V_Callback(FlagStatus status);
-HAL_StatusTypeDef MX_SDMMC1_SD_Init(SD_HandleTypeDef *hsd);
+HAL_StatusTypeDef MX_SDMMC_SD_Init(SD_HandleTypeDef *hsd);
 
 #ifdef __cplusplus
 }

@@ -157,6 +157,14 @@ void SDThread::run() {
                              "0:/test3/tropicalfish.avi");
         DIAG(SD "copying file 4 error %lu", test_res);
 #endif
+#ifdef PORTENTA_H7
+#pragma message(">>> Building for PORTENTA H7 <<<")
+        while (1) {
+            osDelay(10000);
+        }
+#endif
+#ifdef STM32H747_DISCO
+#pragma message(">>> Building for STM32H747-DISCO <<<")
         BSP_SD_DeInit(0);
         /* Unmount volume */
         f_mount(NULL, &sdPath[0], 0);
@@ -164,5 +172,6 @@ void SDThread::run() {
         if (FATFS_UnLinkDriverEx(&sdPath[0], 0) != 0) {
             DIAG(SD "cannot unregister diskio driver");
         }
+#endif
     }
 }

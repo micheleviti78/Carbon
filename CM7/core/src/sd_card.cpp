@@ -175,7 +175,6 @@ int32_t BSP_SD_Init(uint32_t Instance) {
     if (MX_SDMMC_SD_Init(&hsd_sdmmc[Instance]) != HAL_OK) {
         return BSP_ERROR_PERIPH_FAILURE;
     }
-    RAW_DIAG("madonna somara");
 
     semDMARX.init();
     semDMATX.init();

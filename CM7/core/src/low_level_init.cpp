@@ -57,6 +57,8 @@ void putchar_(char ch);
 
 static void SystemClock_Config(void);
 
+static bool check_cm4();
+
 #if SDRAM_TEST
 #else
 extern int __bss_end__;
@@ -79,18 +81,20 @@ static const HeapRegion_t xHeapRegions[] = {
 #endif
 
 void low_level_init() {
-#ifdef STM32H747_DISCO
-#pragma message(">>> Building for STM32H747-DISCO <<<")
+    auto cm4_is_enabled = check_cm4();
     int32_t timeout;
-    /* Wait until CPU2 boots and enters in stop mode or timeout*/
-    timeout = 0xFFFF;
-    while ((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) != RESET) && (timeout-- > 0))
-        ;
+    if (cm4_is_enabled) {
 
-    if (timeout < 0) {
-        Error_Handler();
+        /* Wait until CPU2 boots and enters in stop mode or timeout*/
+        timeout = 0xFFFF;
+        while ((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) != RESET) &&
+               (timeout-- > 0))
+            ;
+
+        if (timeout < 0) {
+            Error_Handler();
+        }
     }
-#endif
 
     /* activate cache */
     SCB_EnableICache();
@@ -125,21 +129,35 @@ void low_level_init() {
     hSemInitSync.get();
     /*Release HSEM in order to notify the CPU2(CM4)*/
     hSemInitSync.release();
-#ifdef STM32H747_DISCO
-#pragma message(">>> Building for STM32H747-DISCO <<<")
-    /* wait until CPU2 wakes up from stop mode */
-    timeout = 0xFFFF;
-    while ((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) == RESET) && (timeout-- > 0))
-        ;
-    if (timeout < 0) {
-        Error_Handler();
+
+    if (cm4_is_enabled) {
+        /* wait until CPU2 wakes up from stop mode */
+        timeout = 0xFFFF;
+        while ((__HAL_RCC_GET_FLAG(RCC_FLAG_D2CKRDY) == RESET) &&
+               (timeout-- > 0))
+            ;
+        if (timeout < 0) {
+            Error_Handler();
+        }
     }
-#endif
 
     /* init DIAG*/
     init_uart();
 
     printf_("\r\n\nBooting\r\n");
+
+    if (!cm4_is_enabled) {
+
+        printf_("CM4 was enabled, rebooting...\r\n");
+
+        __disable_irq();
+
+        __DSB();
+
+        NVIC_SystemReset();
+    } else {
+        printf_("CM4 enabled\r\n");
+    }
 
     printf_("Newlib version %d.%d.%d\r\n", __NEWLIB__, __NEWLIB_MINOR__,
             __NEWLIB_PATCHLEVEL__);
@@ -244,11 +262,29 @@ void low_level_init() {
     } else {
         RAW_DIAG(SYSTEM_DIAG "SD detection set");
     }
+#endif
+#endif
+#ifndef SDRAM_TEST
     RAW_DIAG(SYSTEM_DIAG "Initialization complete, synchronizing with CM4");
+    if (cm4_is_enabled)
+        setSyncFlag(SyncFlagBit::PeripherySync);
+#endif
+}
 
-    setSyncFlag(SyncFlagBit::PeripherySync);
-#endif
-#endif
+bool check_cm4() {
+    if (READ_BIT(FLASH->OPTSR_CUR, FLASH_OPTSR_BCM4) != 0) {
+        return true;
+    }
+
+    HAL_FLASH_OB_Unlock();
+
+    SET_BIT(FLASH->OPTSR_PRG, FLASH_OPTSR_BCM4);
+
+    HAL_FLASH_OB_Launch();
+
+    HAL_FLASH_OB_Lock();
+
+    return false;
 }
 
 /**

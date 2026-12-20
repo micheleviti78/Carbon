@@ -2,7 +2,7 @@
 
 **A dual-core embedded software platform for the STM32H747 MCU**
 
-Carbon is an embedded software platform built around the STM32H747 microcontroller. It currently supports two hardware platforms: the STM32H747I-DISCO development board and the Arduino Portenta H7.
+Carbon is an embedded software platform built around the STM32H747 microcontroller. It currently supports two hardware platforms: the **STM32H747I-DISCO** development board and the **Arduino PORTENTA H7**.
 
 The firmware is organized into two cooperating projects targeting the STM32H747's ARM Cortex-M7 and Cortex-M4 cores. Each processor runs its own firmware image, with both cores coordinating through a shared-memory inter-processor communication (IPC) infrastructure.
 

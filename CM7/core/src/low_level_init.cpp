@@ -125,6 +125,10 @@ void low_level_init() {
      * by means of HSEM notification */
     /*init hardware semaphore*/
     hsemInit();
+
+     /*uPRCNotification for the CM4*/
+    hsemURPCCM4Notification.enableNotification();
+
     /*Take HSEM */
     hSemInitSync.get();
     /*Release HSEM in order to notify the CPU2(CM4)*/
@@ -246,6 +250,16 @@ void low_level_init() {
     FIFO_INIT(diag)
 
     RAW_DIAG(SYSTEM_DIAG "Diag FIFO initialized");
+
+    /*uRPC CM7 FIFO*/
+
+    FIFO_INIT(uPRCCM7)
+
+    /*uRPC CM4 FIFO*/
+
+    FIFO_INIT(uPRCCM4)
+
+    RAW_DIAG(SYSTEM_DIAG "uRPC buffers for CM7 and CM4 initialized");
 #endif
 #ifdef FREERTOS_USE_TRACE
     /*DIAG TRACE*/

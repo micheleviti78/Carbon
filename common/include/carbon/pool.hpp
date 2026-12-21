@@ -47,8 +47,10 @@ private:
     bool isInitialized{false};
 };
 
-template <size_t blockSize, uint32_t alignment,
-          std::enable_if_t<(alignment & (alignment - 1)) == 0, bool> = true>
+template <
+    size_t blockSize, uint32_t alignment,
+    std::enable_if_t<(alignment != 0) && ((alignment & (alignment - 1)) == 0),
+                     bool> = true>
 class MemoryAllocatorRaw {
 public:
     MemoryAllocatorRaw() {}
@@ -78,6 +80,8 @@ public:
     }
 
     bool inline getBlock(uint8_t **block, uint32_t index) {
+        if (index >= nAlignedElements_)
+            return false;
         *block = firstAlignedAddress_ + index * alignedBlockSize_;
         if (*block >= startAddress_ + sizeTotalBytes_) {
             *block = nullptr;
@@ -87,13 +91,19 @@ public:
     }
 
     bool inline blockBelongs(const void *block) const {
-        const uint8_t *blockPtr = reinterpret_cast<const uint8_t *>(block);
-        bool check = true;
-        check = check && (blockPtr >= startAddress_);
-        check = check && (blockPtr < (firstAlignedAddress_ +
-                                      alignedBlockSize_ * nAlignedElements_));
-        check = check && (blockPtr == alignAddress(blockPtr, alignment));
-        return check;
+        if (!block || !startAddress_ || alignedBlockSize_ == 0)
+            return false;
+        const uintptr_t address = reinterpret_cast<const uintptr_t>(block);
+        const uintptr_t start =
+            reinterpret_cast<uintptr_t>(firstAlignedAddress_);
+
+        if (address < start)
+            return false;
+
+        const uintptr_t offset = address - start;
+
+        return (offset % alignedBlockSize_ == 0) &&
+               (offset / alignedBlockSize_ < nAlignedElements_);
     }
 
     void reset() { alignedAddress_ = firstAlignedAddress_; }
@@ -173,15 +183,17 @@ public:
 
     bool isEmpty() { return (this->top_ == 0); }
 
-    bool isFull() { return (this->top_ == size_); }
+    bool isFull() { return (this->top_ == nElements_); }
+
+    void clear() { this->top_ = 0; }
 
 protected:
-    StackBase(uint32_t size) : size_(size), top_(0) {}
+    StackBase(uint32_t nElements) : nElements_(nElements), top_(0) {}
 
     void overFlow() {}
     void underFlow() {}
 
-    uint32_t size_;
+    uint32_t nElements_;
     uint32_t top_;
 };
 
@@ -194,59 +206,75 @@ public:
 
     PREVENT_COPY_AND_MOVE(Stack);
 
-    inline bool push(const ObjectType *object) {
-        if (!isFull()) {
-            data[this->top_] = object;
-            this->top_++;
-            return true;
-        } else {
+    inline bool push(ObjectType *object) {
+        if (isFull()) {
             overFlow();
             return false;
         }
+        data[this->top_] = object;
+        this->top_++;
+        return true;
     }
 
     inline bool pop(ObjectType **object) {
-        if (!isFull()) {
-            *object = data[this->top_];
-            this->top_--;
-            return true;
-        } else {
-            overFlow();
+        if (!object || isEmpty()) {
+            underFlow();
             return false;
         }
+        this->top_--;
+        *object = data[this->top_];
+        return true;
+    }
+
+    inline bool isInPool(ObjectType *object) {
+        if (!object)
+            return false;
+        for (uint32_t i = 0; i < this->top_; i++) {
+            if (data[i] == object)
+                return true;
+        }
+        return false;
     }
 
 private:
-    ObjectType *data[NElements + 1];
+    ObjectType *data[NElements];
 };
 
 template <typename MemoryAllocatorRaw, typename LockType, uint32_t NElements>
 class MemoryPoolRaw {
 public:
     MemoryPoolRaw(MemoryAllocatorRaw &memoryAllocator)
-        : memoryAllocator_(memoryAllocator) {
-        memoryAllocator_.init();
-        if (memoryAllocator_.getNumberOfAlignedElements() < NElements + 1) {
-            RAW_DIAG("memomy buffer too small");
-        }
-    }
+        : memoryAllocator_(memoryAllocator) {}
 
-    ~MemoryPoolRaw() { memoryAllocator_.reset(); }
+    ~MemoryPoolRaw() = default;
 
     PREVENT_COPY_AND_MOVE(MemoryPoolRaw)
 
-    bool init() {
+    bool init(uint32_t startAddress, uint32_t size) {
         LockGuard<LockType> lockGuard(lock_);
-        if (isInitislized_)
+        if (isInitislized_) {
             RAW_DIAG("already initialized");
-        return true;
-        uint8_t *block{nullptr};
-        while (memoryAllocator_.interateBlock(&block)) {
-            if (!block)
-                RAW_DIAG("allocate null pointer");
+            return true;
+        }
+        memoryAllocator_.init(startAddress, size);
+        if (memoryAllocator_.getNumberOfAlignedElements() < NElements) {
+            RAW_DIAG("memomy buffer too small");
             return false;
-            pool_.push(block);
-            size_++;
+        }
+        uint8_t *block{nullptr};
+        for (uint32_t i = 0; i < NElements; i++) {
+            if (!memoryAllocator_.interateBlock(&block) || !block) {
+                pool_.clear();
+                memoryAllocator_.reset();
+                RAW_DIAG("error iterating through the blocks");
+                return false;
+            }
+            if (!pool_.push(block)) {
+                pool_.clear();
+                memoryAllocator_.reset();
+                RAW_DIAG("error initializing pool");
+                return false;
+            }
         }
         isInitislized_ = true;
         return true;
@@ -261,12 +289,15 @@ public:
         }
         return true;
     }
-    /*TODO avoid freeing twice the same block*/
     inline bool free(uint8_t *block) {
         LockGuard<LockType> lockGuard(lock_);
         bool res = memoryAllocator_.blockBelongs(block);
         if (!res) {
             RAW_DIAG("block does not belong to pool");
+            return false;
+        }
+        if (pool_.isInPool(block)) {
+            RAW_DIAG("waning: block freed twice");
             return false;
         }
         res = pool_.push(block);

@@ -28,7 +28,15 @@ extern "C" void hsemInit();
 
 namespace CARBON {
 
-enum class HSEM_ID : uint32_t { InitSync, Diag, Trace };
+enum class HSEM_ID : uint32_t {
+    InitSync,
+    Diag,
+    Trace,
+    uRPCCM7Notification,
+    uRPCCM4Notification,
+    uRPCCM7Buffer,
+    uRPCCM4Buffer
+};
 
 template <HSEM_ID hsemID> class HSEMSpinLock {
 public:
@@ -69,7 +77,10 @@ public:
 };
 
 extern HSEMSpinLock<HSEM_ID::InitSync> hSemInitSync;
-
 extern HSEMSpinLock<HSEM_ID::Trace> hsemTrace;
+extern HSEMSpinLock<HSEM_ID::uRPCCM7Notification> hsemURPCCM7Notification;
+extern HSEMSpinLock<HSEM_ID::uRPCCM4Notification> hsemURPCCM4Notification;
+extern HSEMSpinLock<HSEM_ID::uRPCCM7Buffer> hsemURPCCM7Buffer;
+extern HSEMSpinLock<HSEM_ID::uRPCCM4Buffer> hsemURPCCM4Buffer;
 
 } // namespace CARBON

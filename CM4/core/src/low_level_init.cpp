@@ -33,6 +33,9 @@ void low_level_init() {
     /* Activate HSEM notification for Cortex-M4*/
     hSemInitSync.enableNotification();
 
+    /*uPRCNotification for the CM4*/
+    hsemURPCCM4Notification.enableNotification();
+
     /*reset sync flag to sync the initialization of the peripheries*/
     resetSyncFlag();
 

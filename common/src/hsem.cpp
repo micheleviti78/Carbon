@@ -22,8 +22,11 @@
 namespace CARBON {
 
 HSEMSpinLock<HSEM_ID::InitSync> hSemInitSync;
-
 HSEMSpinLock<HSEM_ID::Trace> hsemTrace;
+HSEMSpinLock<HSEM_ID::uRPCCM7Notification> hsemURPCCM7Notification;
+HSEMSpinLock<HSEM_ID::uRPCCM4Notification> hsemURPCCM4Notification;
+HSEMSpinLock<HSEM_ID::uRPCCM7Buffer> hsemURPCCM7Buffer;
+HSEMSpinLock<HSEM_ID::uRPCCM4Buffer> hsemURPCCM4Buffer;
 
 } // namespace CARBON
 

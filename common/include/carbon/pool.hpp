@@ -206,7 +206,7 @@ public:
 
     PREVENT_COPY_AND_MOVE(Stack);
 
-    inline bool push(ObjectType *object) {
+    inline bool push(ObjectType object) {
         if (isFull()) {
             overFlow();
             return false;
@@ -216,7 +216,7 @@ public:
         return true;
     }
 
-    inline bool pop(ObjectType **object) {
+    inline bool pop(ObjectType *object) {
         if (!object || isEmpty()) {
             underFlow();
             return false;
@@ -226,9 +226,7 @@ public:
         return true;
     }
 
-    inline bool isInPool(ObjectType *object) {
-        if (!object)
-            return false;
+    inline bool isInPool(ObjectType &object) {
         for (uint32_t i = 0; i < this->top_; i++) {
             if (data[i] == object)
                 return true;
@@ -237,7 +235,7 @@ public:
     }
 
 private:
-    ObjectType *data[NElements];
+    ObjectType data[NElements];
 };
 
 template <typename MemoryAllocatorRaw, typename LockType, uint32_t NElements>
@@ -254,7 +252,7 @@ public:
         LockGuard<LockType> lockGuard(lock_);
         if (isInitislized_) {
             RAW_DIAG("already initialized");
-            return true;
+            return false;
         }
         memoryAllocator_.init(startAddress, size);
         if (memoryAllocator_.getNumberOfAlignedElements() < NElements) {
@@ -282,6 +280,10 @@ public:
 
     inline bool allocate(uint8_t **block) {
         LockGuard<LockType> lockGuard(lock_);
+        if (isInitislized_) {
+            RAW_DIAG("cannot allocate, pool not initilazed");
+            return false;
+        }
         bool res = pool_.pop(block);
         if (!res) {
             RAW_DIAG("bad allocation");
@@ -291,6 +293,10 @@ public:
     }
     inline bool free(uint8_t *block) {
         LockGuard<LockType> lockGuard(lock_);
+        if (isInitislized_) {
+            RAW_DIAG("cannot free, pool not initilazed");
+            return false;
+        }
         bool res = memoryAllocator_.blockBelongs(block);
         if (!res) {
             RAW_DIAG("block does not belong to pool");
@@ -310,10 +316,9 @@ public:
 
 protected:
     LockType lock_;
-    volatile bool isInitislized_{false};
-    uint32_t size_{0};
+    bool isInitislized_{false};
     MemoryAllocatorRaw &memoryAllocator_;
-    Stack<uint8_t, NElements> pool_;
+    Stack<uint8_t *, NElements> pool_;
 };
 
 template <class ObjectType, uint32_t aligment> class Buffer {

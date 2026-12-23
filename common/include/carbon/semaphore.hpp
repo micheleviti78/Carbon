@@ -34,7 +34,7 @@ public:
     // Typically, resources should be properly managed by the application
     virtual ~Semaphore() = default;
 
-    PREVENT_COPY_AND_MOVE(Semaphore)
+    PREVENT_COPY(Semaphore)
 
     virtual void init() {
         CARBON::IRQ::lockRecursive();
@@ -46,6 +46,16 @@ public:
         }
         CARBON::IRQ::unLockRecursive();
     };
+
+    virtual void deinit() {
+        CARBON::IRQ::lockRecursive();
+        if (isInit_ && semaphore_) {
+            osSemaphoreDelete(semaphore_);
+            semaphore_ = nullptr;
+            isInit_ = false;
+        }
+        CARBON::IRQ::unLockRecursive();
+    }
 
     bool acquire(uint32_t timeout = osWaitForever) {
         ASSERT(isInit_);

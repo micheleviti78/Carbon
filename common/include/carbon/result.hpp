@@ -20,32 +20,60 @@
 
 #include <carbon/error.hpp>
 
-// Template class to hold either a value or an error
-// Simplified version for std::expected
+#include <new>
+#include <utility>
+
 template <typename T> class Result {
 public:
-    // Constructor for a successful result
-    Result(const T &value)
-        : success_(true), value_(value),
-          errorInfo_(ErrorGroupType::None, ErrorType::None) {}
+    Result(const T &value) : success_(true) { new (&storage_.value_) T(value); }
 
-    // Constructor for an error result
-    Result(const Error &errorInfo)
-        : success_(false), value_(), errorInfo_(errorInfo) {}
+    Result(T &&value) : success_(true) {
+        new (&storage_.value_) T(std::move(value));
+    }
 
-    // Check if the result is an error
-    bool hasValue() const { return !success_; }
+    Result(const Error &errorInfo) : success_(false) {
+        new (&storage_.errorInfo_) Error(errorInfo);
+    }
 
-    // Retrieve the value (only call if not an error)
-    const T &value() const { return value_; }
+    Result(Result &&other) : success_(other.success_) {
+        if (success_)
+            new (&storage_.value_) T(std::move(other.storage_.value_));
+        else
+            new (&storage_.errorInfo_) Error(other.storage_.errorInfo_);
+    }
 
-    // Retrieve the error (only call if isError() returns true)
-    const Error &error() const { return errorInfo_; }
+    Result(const Result &other) : success_(other.success_) {
+        if (success_)
+            new (&storage_.value_) T(other.storage_.value_);
+        else
+            new (&storage_.errorInfo_) Error(other.storage_.errorInfo_);
+    }
+
+    ~Result() {
+        if (success_)
+            storage_.value_.~T();
+        else
+            storage_.errorInfo_.~Error();
+    }
+
+    bool hasValue() const { return success_; }
+
+    const T &value() const { return storage_.value_; }
+
+    T &value() { return storage_.value_; }
+
+    const Error &error() const { return storage_.errorInfo_; }
 
 private:
+    union Storage {
+        T value_;
+        Error errorInfo_;
+
+        Storage() {}
+        ~Storage() {}
+    } storage_;
+
     bool success_;
-    T value_;
-    Error errorInfo_;
 };
 
 // Specialization for Result<void>I

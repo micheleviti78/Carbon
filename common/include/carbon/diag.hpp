@@ -47,6 +47,7 @@ void carbon_diag_pull();
 #define FTP "[ftp] "
 #define ETH_DIAG "[eth] "
 #define ETH_TEST_DIAG "[ethtest] "
+#define uRPC_DIAG "[uRpc] "
 
 #ifdef CORE_CM7
 #define DIAG_CPU "[CM7] "

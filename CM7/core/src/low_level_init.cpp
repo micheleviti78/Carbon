@@ -126,7 +126,7 @@ void low_level_init() {
     /*init hardware semaphore*/
     hsemInit();
 
-     /*uPRCNotification for the CM4*/
+    /*uPRCNotification for the CM4*/
     hsemURPCCM4Notification.enableNotification();
 
     /*Take HSEM */

@@ -63,12 +63,18 @@ target_include_directories(${PROJECT_NAME}
     ${TARGET_INCLUDE}
 )
 
-target_link_libraries(${PROJECT_NAME} cmsis_${PROJECT_NAME} hal_${PROJECT_NAME} printf_${PROJECT_NAME} freertos_${PROJECT_NAME} backtrace_${PROJECT_NAME})
+target_link_libraries(${PROJECT_NAME}
+    cmsis_${PROJECT_NAME}
+    hal_${PROJECT_NAME}
+    printf_${PROJECT_NAME}
+    freertos_${PROJECT_NAME}
+    backtrace_${PROJECT_NAME}
+)
 
 add_custom_command(TARGET ${PROJECT_NAME} POST_BUILD
     COMMAND ${ARM_SIZE_UTIL} ${PROJECT_NAME}.elf
     COMMAND ${ARM_OBJCOPY} -O binary ${PROJECT_NAME}.elf ${PROJECT_NAME}.bin
-    )
+)
 
 add_custom_target(flash_ocd)
 
@@ -77,8 +83,8 @@ add_dependencies(flash_ocd ${PROJECT_NAME})
 add_custom_command(
     TARGET flash_ocd
     COMMAND ${OPENOCD}
-            -f ${OPENOCD_CONFIG}
-            -c "program ${PROJECT_NAME}.bin reset exit ${FLASH_ADDRESS}"
+    -f ${OPENOCD_CONFIG}
+    -c "program ${PROJECT_NAME}.bin reset exit ${FLASH_ADDRESS}"
     VERBATIM
 )
 

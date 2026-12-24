@@ -72,11 +72,13 @@ set(CMAKE_EXECUTABLE_SUFFIX ".elf")
 string(REPLACE ";" " " S_ARM_FLAGS "${ARM_FLAGS}")
 
 set(LINK_FLAGS "${S_ARM_FLAGS} -Wl,--gc-sections \
-	-Wl,--undefined=uxTopUsedPriority,--undefined=freeRTOSMemoryScheme \
-    -Wl,--wrap=malloc,--wrap=free,--wrap=_malloc_r,--wrap=_free_r \
-    -Wl,--wrap=_Znwj \
+    -Wl,--undefined=uxTopUsedPriority,--undefined=freeRTOSMemoryScheme \
     -Wl,--no-warn-rwx-segments \
     -Wl,-Map=${PROJECT_NAME}.map,--cref")
+
+# Disabled: no corresponding linker wrappers are implemented.
+# -Wl,--wrap=malloc,--wrap=free,--wrap=_malloc_r,--wrap=_free_r
+# -Wl,--wrap=_Znwj
 
 set(CMAKE_EXE_LINKER_FLAGS "${LINK_FLAGS} -specs=${LDSPECS} -T${LDSCRIPT}")
 

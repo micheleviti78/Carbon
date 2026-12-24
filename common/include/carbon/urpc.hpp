@@ -19,20 +19,29 @@
 #pragma once
 
 #include <carbon/inplace_function.hpp>
+#include <carbon/mutex.hpp>
 #include <carbon/result.hpp>
 #include <carbon/semaphore.hpp>
 #include <carbon/shared_memory.hpp>
 #include <carbon/thread.hpp>
 
 namespace CARBON {
+extern BinarySemaphore uRPCNotification;
 
 constexpr uint32_t uRPC_MAGIC = 0x43505255; // "URPC"
 
 constexpr uint32_t N_uRPC_REQUESTS = 8;
 
 enum class MessageType : uint8_t { Request, Response, Notification };
-enum class uPRC_FUNCTION_ID : uint16_t { ECHO };
+enum class uPRC_FUNCTION_ID : uint16_t { ECHO, FUNCTION_ID_COUNT };
 enum class uPRC_ERROR_ID : uint16_t { OK, INTERNAL_ERROR };
+
+constexpr uint16_t functionIDCount =
+    static_cast<size_t>(uPRC_FUNCTION_ID::FUNCTION_ID_COUNT);
+
+using RequestHandler = inplace_function<uPRC_ERROR_ID(
+    uint8_t *requestData, uint32_t requestDataSize, uint8_t **responseData,
+    uint32_t *responseDataSize)>;
 
 struct RequestSlot {
     BinarySemaphore semaphore;
@@ -98,6 +107,8 @@ public:
     bool init();
     Result<uRPCFuture> request(uPRC_FUNCTION_ID function_id, void *data,
                                uint32_t size);
+    bool setRequestHanlder(uPRC_FUNCTION_ID function_id,
+                           const RequestHandler &handler);
 
 private:
     using RequestAllocator =
@@ -108,7 +119,10 @@ private:
     RequestSlot *requestSlotAllocated_[N_uRPC_REQUESTS]{};
     void releaseRequestSlot(uint32_t tokenId);
     void configureRequestSlot(RequestSlot *request);
-    Mutex requestSlotAllocatedMutex;
+    Mutex mutex_;
+    RequestHandler requestHandlerList_[functionIDCount];
 };
+
+uRPC &getURPC();
 
 } // namespace CARBON

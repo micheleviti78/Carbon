@@ -17,6 +17,8 @@
  */
 
 #include <carbon/hsem.hpp>
+#include <carbon/semaphore.hpp>
+#include <carbon/urpc.hpp>
 
 extern "C" {
 
@@ -25,5 +27,10 @@ void hsemNVIC(void) {
     HAL_NVIC_EnableIRQ(HSEM1_IRQn);
 }
 
-void hsem_notify_isr(uint32_t /*mask*/) {}
+void hsem_notify_isr(uint32_t mask) {
+    uint32_t semIdCM7 =
+        static_cast<uint32_t>(CARBON::HSEM_ID::uRPCCM7Notification);
+    if (mask & (1LU << semIdCM7))
+        CARBON::uRPCNotification.release();
+}
 }

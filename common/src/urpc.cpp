@@ -17,11 +17,12 @@
  */
 
 #include <carbon/diag.hpp>
-#include <carbon/mutex.hpp>
 #include <carbon/sync.hpp>
 #include <carbon/urpc.hpp>
 
 namespace CARBON {
+
+BinarySemaphore uRPCNotification;
 
 alignas(RequestSlot) static uint8_t
     requestStorage[sizeof(RequestSlot) * N_uRPC_REQUESTS];
@@ -92,8 +93,8 @@ bool uRPC::init() {
             return false;
         }
     }
-    requestSlotAllocatedMutex.init();
-
+    mutex_.init();
+    uRPCNotification.init();
     return true;
 }
 
@@ -134,7 +135,7 @@ void uRPC::configureRequestSlot(RequestSlot *request) {
     request->responseReceived = false;
     request->futureAlive = true;
     {
-        LockGuard<Mutex> lockGuard(requestSlotAllocatedMutex);
+        LockGuard<Mutex> lockGuard(mutex_);
         requestSlotAllocated_[request->tokenId] = request;
     }
 }
@@ -151,7 +152,7 @@ void uRPC::releaseRequestSlot(uint32_t tokenId) {
     }
     RequestSlot *requestSlot;
     {
-        LockGuard<Mutex> lockGuard(requestSlotAllocatedMutex);
+        LockGuard<Mutex> lockGuard(mutex_);
         requestSlot = requestSlotAllocated_[tokenId];
 
         if (!requestSlot) {
@@ -165,5 +166,21 @@ void uRPC::releaseRequestSlot(uint32_t tokenId) {
         RAW_DIAG(uRPC_DIAG "cannot free request slot %lu", tokenId);
     }
 }
+
+bool uRPC::setRequestHanlder(uPRC_FUNCTION_ID function_id,
+                             const RequestHandler &handler) {
+    LockGuard<Mutex> lockGuard(mutex_);
+    auto id = static_cast<uint32_t>(function_id);
+    if (requestHandlerList_[id]) {
+        RAW_DIAG(uRPC_DIAG "handler for function_id %lu alreadz set", id);
+        return false;
+    }
+    requestHandlerList_[id] = handler;
+    return true;
+}
+
+static uRPC uRPCInstance;
+
+uRPC &getURPC() { return uRPCInstance; }
 
 } // namespace CARBON

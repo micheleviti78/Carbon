@@ -30,11 +30,11 @@ extern "C" {
  * @retval int
  */
 int main(void) {
-    RAW_DIAG(SYSTEM_DIAG "CM7 ready");
+    DIAG(SYSTEM_DIAG "CM7 ready");
 
     mainThread.start();
 
-    RAW_DIAG(SYSTEM_DIAG "starting OS");
+    DIAG(SYSTEM_DIAG "starting OS");
 
     osKernelStart();
 

@@ -31,7 +31,7 @@
  * @file           FreeRTOSConfig.h
  * @author         Michele Viti <micheleviti78@gmail.com>
  * @date           Dec. 2022
- * @brief          FreeRTOS configuration file
+ * @brief          FreeRTOS configuration file for the CM7
  ******************************************************************************
  * @attention
  * Copyright (c) 2023 Michele Viti.
@@ -48,18 +48,6 @@
 
 #ifndef FREERTOS_CONFIG_H
 #define FREERTOS_CONFIG_H
-
-/*-----------------------------------------------------------
- * this is a template configuration files
- *
- * These definitions should be adjusted for your particular hardware and
- * application requirements.
- *
- * These parameters and more are described within the 'configuration' section of
- *the FreeRTOS API documentation available on the FreeRTOS.org web site.
- *
- * See http://www.freertos.org/a00110.html
- *----------------------------------------------------------*/
 
 /* Ensure stdint is only used by the compiler, and not the assembler. */
 #if defined(__ICCARM__) || defined(__CC_ARM) || defined(__GNUC__)

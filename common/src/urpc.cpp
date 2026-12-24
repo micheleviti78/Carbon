@@ -158,7 +158,7 @@ void uRPC::releaseRequestSlot(uint32_t tokenId) {
             RAW_DIAG(uRPC_DIAG "cannot release request slot %lu", tokenId);
             return;
         }
-        
+
         requestSlotAllocated_[tokenId] = nullptr;
     }
     if (!requestPool_.free(reinterpret_cast<uint8_t *>(requestSlot))) {

@@ -212,6 +212,11 @@ void UsageFault_Handler(void) {
 void DebugMon_Handler(void) {}
 
 /**
+ * @brief This function handles System tick timer.
+ */
+void SysTick_Handler(void) { osSystickHandler(); }
+
+/**
  * @brief This function handles TIM5.
  */
 

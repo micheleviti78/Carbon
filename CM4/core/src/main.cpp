@@ -18,12 +18,11 @@
 
 /* Includes ------------------------------------------------------------------*/
 #include <carbon/diag.hpp>
-#include <carbon/pin.hpp>
-#include <carbon/shared_memory.hpp>
+#include <carbon/main_thread.hpp>
 
 #include <stm32h7xx_hal.h>
 
-using namespace CARBON;
+static MainThread mainThread;
 
 extern "C" {
 
@@ -34,11 +33,13 @@ extern "C" {
 int main(void) {
     DIAG(SYSTEM_DIAG "CM4 ready");
 
-    /* Infinite loop */
-    while (1) {
-        HAL_Delay(500);
-        BSP_LED_Toggle(LED_BLUE);
-    }
+    mainThread.start();
+
+    DIAG(SYSTEM_DIAG "starting OS");
+
+    osKernelStart();
+
+    RAW_DIAG(SYSTEM_DIAG "ERROR OS");
 }
 
 #ifdef USE_FULL_ASSERT

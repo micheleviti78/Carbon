@@ -26,20 +26,28 @@
  * 1 tab == 4 spaces!
  */
 
+/**
+ ******************************************************************************
+ * @file           FreeRTOSConfig.h
+ * @author         Michele Viti <micheleviti78@gmail.com>
+ * @date           Dec. 2026
+ * @brief          FreeRTOS configuration file for the CM4
+ ******************************************************************************
+ * @attention
+ * Copyright (c) 2023 Michele Viti.
+ * All rights reserved.
+ *
+ * This software is licensed under terms that can be found in the LICENSE file
+ * in the root directory of this software component.
+ * If no LICENSE file comes with this software, it is provided AS-IS.
+ *
+ ******************************************************************************
+ */
+
+// clang-format off
+
 #ifndef FREERTOS_CONFIG_H
 #define FREERTOS_CONFIG_H
-
-/*-----------------------------------------------------------
- * this is a template configuration files
- *
- * These definitions should be adjusted for your particular hardware and
- * application requirements.
- *
- * These parameters and more are described within the 'configuration' section of
- *the FreeRTOS API documentation available on the FreeRTOS.org web site.
- *
- * See http://www.freertos.org/a00110.html
- *----------------------------------------------------------*/
 
 /* Ensure stdint is only used by the compiler, and not the assembler. */
 #if defined(__ICCARM__) || defined(__CC_ARM) || defined(__GNUC__)
@@ -61,16 +69,24 @@ extern uint32_t SystemCoreClock;
 #define configMAX_PRIORITIES (7)
 #define configSUPPORT_STATIC_ALLOCATION 1
 #define configCPU_CLOCK_HZ (SystemCoreClock)
+#ifdef __cplusplus
+#define configTICK_RATE_HZ (static_cast<TickType_t>(1000))
+
+#define configMINIMAL_STACK_SIZE (static_cast<uint16_t>(128))
+#define configTOTAL_HEAP_SIZE (static_cast<size_t>(30 * 1024))
+#else
 #define configTICK_RATE_HZ ((TickType_t)1000)
+
 #define configMINIMAL_STACK_SIZE ((uint16_t)128)
-#define configTOTAL_HEAP_SIZE ((size_t)(15 * 1024))
+#define configTOTAL_HEAP_SIZE ((size_t)(30 * 1024))
+#endif
 #define configMAX_TASK_NAME_LEN (16)
 #define configUSE_TRACE_FACILITY 1
 #define configUSE_16_BIT_TICKS 0
 #define configIDLE_SHOULD_YIELD 1
 #define configUSE_MUTEXES 1
 #define configQUEUE_REGISTRY_SIZE 8
-#define configCHECK_FOR_STACK_OVERFLOW 0
+#define configCHECK_FOR_STACK_OVERFLOW 2
 #define configUSE_RECURSIVE_MUTEXES 1
 #define configUSE_MALLOC_FAILED_HOOK 0
 #define configUSE_APPLICATION_TASK_TAG 0
@@ -125,6 +141,8 @@ used
 
 */
 
+#define USE_FreeRTOS_HEAP_4
+
 /* Cortex-M specific definitions. */
 #ifdef __NVIC_PRIO_BITS
 /* __BVIC_PRIO_BITS will be specified when CMSIS is being used. */
@@ -165,11 +183,5 @@ header file. */
    standard names. */
 #define vPortSVCHandler SVC_Handler
 #define xPortPendSVHandler PendSV_Handler
-
-/* IMPORTANT: FreeRTOS is using the SysTick as internal time base, thus make
-   sure the system and peripherials are using a different time base (TIM based
-   for example).
- */
-#define xPortSysTickHandler SysTick_Handler
 
 #endif /* FREERTOS_CONFIG_H */

@@ -172,9 +172,18 @@ See http://www.FreeRTOS.org/RTOS-Cortex-M3-M4.html. */
 
 /* Normal assert() semantics without relying on the provision of an assert.h
 header file. */
+#ifdef __cplusplus
+extern "C" {
+#endif
+void carbon_raw_diag_print(const char *format, ...);
+#ifdef __cplusplus
+}
+#endif
+
 #define configASSERT(x)                                                        \
-    if ((x) == 0) {                                                            \
-        taskDISABLE_INTERRUPTS();                                              \
+    if ((x) == 0) {																  \
+		carbon_raw_diag_print("%s, %s, %d, %s",__FILE__, __func__, __LINE__, #x); \
+        taskDISABLE_INTERRUPTS();                                              	  \
         for (;;)                                                               \
             ;                                                                  \
     }

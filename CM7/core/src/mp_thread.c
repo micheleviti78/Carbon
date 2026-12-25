@@ -221,7 +221,7 @@ mp_uint_t mp_carbon_stdout(const char *str, size_t len) {
             close_connection();
         }
     } else {
-        printf_("%.*s", (int)len, str);
+        printf("%.*s", (int)len, str);
     }
     return len;
 }

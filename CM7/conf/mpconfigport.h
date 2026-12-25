@@ -56,6 +56,8 @@
 #define MICROPY_PY_BUILTINS_COMPILE (1)
 #define MICROPY_PY_BUILTINS_HELP_MODULES (1)
 
+#define MICROPY_USE_INTERNAL_PRINTF (0)
+
 #define MICROPY_MPHALPORT_H "mphalport.h"
 
 typedef intptr_t mp_int_t;   // must be pointer size

@@ -1,5 +1,5 @@
 set(FTP_SOURCES
-    src/ftp_file.c  
+    src/ftp_file.c
     src/ftp_server.c
     src/ftp.c
 )
@@ -14,4 +14,4 @@ target_include_directories(${FTP_LIB}
     ${PROJECT_CONFIG_DIR}
 )
 
-target_link_libraries(${FTP_LIB} freertos_${PROJECT_NAME} lwip_${PROJECT_NAME} fatfs_${PROJECT_NAME} printf_${PROJECT_NAME})
+target_link_libraries(${FTP_LIB} printf_${PROJECT_NAME} lwip_${PROJECT_NAME} freertos_${PROJECT_NAME} fatfs_${PROJECT_NAME})

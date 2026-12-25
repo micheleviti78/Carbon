@@ -14,43 +14,43 @@ include(${MICROPY_DIR}/py/py.cmake)
 include(${MICROPY_DIR}/extmod/extmod.cmake)
 
 set(SOURCE_SHARED
-	${MICROPY_DIR}/shared/runtime/gchelper_thumb2.s
-	${MICROPY_DIR}/shared/runtime/gchelper_native.c
-	${MICROPY_DIR}/shared/runtime/pyexec.c
-	${MICROPY_DIR}/shared/runtime/stdout_helpers.c
-	${MICROPY_DIR}/shared/readline/readline.c
+    ${MICROPY_DIR}/shared/runtime/gchelper_thumb2.s
+    ${MICROPY_DIR}/shared/runtime/gchelper_native.c
+    ${MICROPY_DIR}/shared/runtime/pyexec.c
+    ${MICROPY_DIR}/shared/runtime/stdout_helpers.c
+    ${MICROPY_DIR}/shared/readline/readline.c
 )
 
 set(SOURCES_USER_MODE
-	${CMAKE_CURRENT_LIST_DIR}/port/user_module/led.c
+    ${CMAKE_CURRENT_LIST_DIR}/port/user_module/led.c
 )
 
 set(MICROPY_SOURCE_QSTR
-	${MICROPY_SOURCE_EXTMOD}
+    ${MICROPY_SOURCE_EXTMOD}
     ${MICROPY_SOURCE_PY}
-	${SOURCE_SHARED}
-	${SOURCES_USER_MODE}
+    ${SOURCE_SHARED}
+    ${SOURCES_USER_MODE}
 )
 
 set(MICROPYTHON_LIB micropython_${PROJECT_NAME})
 
-add_library(${MICROPYTHON_LIB} 
-	${SOURCE_SHARED} 
-	${MICROPY_SOURCE_PY} 
-	${MICROPY_SOURCE_EXTMOD}
-	${SOURCES_USER_MODE}
+add_library(${MICROPYTHON_LIB}
+    ${SOURCE_SHARED}
+    ${MICROPY_SOURCE_PY}
+    ${MICROPY_SOURCE_EXTMOD}
+    ${SOURCES_USER_MODE}
 )
 
-target_link_libraries(${MICROPYTHON_LIB} freertos_${PROJECT_NAME})
+target_link_libraries(${MICROPYTHON_LIB} printf_${PROJECT_NAME} freertos_${PROJECT_NAME})
 
 target_include_directories(${MICROPYTHON_LIB}
-PUBLIC
-${CMAKE_CURRENT_LIST_DIR}/port
-${MICROPY_DIR}
-${PROJECT_CONFIG_DIR}
-${CMAKE_CURRENT_LIST_DIR}/../freertos/include
-${CMAKE_CURRENT_LIST_DIR}/../freertos/portable/GCC/ARM_CM7/r0p1
-${CURRENT_BUILD_DIR}
+    PUBLIC
+    ${CMAKE_CURRENT_LIST_DIR}/port
+    ${MICROPY_DIR}
+    ${PROJECT_CONFIG_DIR}
+    ${CMAKE_CURRENT_LIST_DIR}/../freertos/include
+    ${CMAKE_CURRENT_LIST_DIR}/../freertos/portable/GCC/ARM_CM7/r0p1
+    ${CURRENT_BUILD_DIR}
 )
 
 target_compile_options(${MICROPYTHON_LIB} PUBLIC -Wno-vla -Wno-undef -Wno-stack-usage)

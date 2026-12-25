@@ -46,4 +46,4 @@ target_include_directories(${FREERTOS_LIB}
     ${PROJECT_CONFIG_DIR}
 )
 
-target_link_libraries(${FREERTOS_LIB} hal_${PROJECT_NAME} cmsis_${PROJECT_NAME})
+target_link_libraries(${FREERTOS_LIB} hal_${PROJECT_NAME} cmsis_${PROJECT_NAME} printf_${PROJECT_NAME})

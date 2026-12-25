@@ -61,5 +61,7 @@ void low_level_init() {
     low_level_system_time();
 
     waitForSyncFlag(SyncFlagBit::PeripherySync);
+
+    RAW_DIAG(SYSTEM_DIAG "synchronized with the CM7");
 }
 }

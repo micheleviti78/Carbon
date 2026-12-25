@@ -148,11 +148,11 @@ void low_level_init() {
     /* init DIAG*/
     init_uart();
 
-    printf_("\r\n\nBooting\r\n");
+    printf("\r\n\nBooting\r\n");
 
     if (!cm4_is_enabled) {
 
-        printf_("CM4 was enabled, rebooting...\r\n");
+        printf("CM4 was enabled, rebooting...\r\n");
 
         __disable_irq();
 
@@ -160,22 +160,22 @@ void low_level_init() {
 
         NVIC_SystemReset();
     } else {
-        printf_("CM4 enabled\r\n");
+        printf("CM4 enabled\r\n");
     }
 
-    printf_("Newlib version %d.%d.%d\r\n", __NEWLIB__, __NEWLIB_MINOR__,
-            __NEWLIB_PATCHLEVEL__);
-    printf_("HAL version %lu.%lu.%lu.%lu\r\n", GET_HAL_VERSION_MAIN,
-            GET_HAL_VERSION_SUB1, GET_HAL_VERSION_SUB2, GET_HAL_VERSION_RC);
-    printf_("FreeRTOS version %d.%d.%d\r\n", tskKERNEL_VERSION_MAJOR,
-            tskKERNEL_VERSION_MINOR, tskKERNEL_VERSION_BUILD);
-    printf_("CMSIS Version %lu.%lu\r\n", GET_CMSIS_VERSION_MAIN,
-            GET_CMSIS_VERSION_SUB);
-    printf_("LwIP version %d.%d.%d\r\n", LWIP_VERSION_MAJOR, LWIP_VERSION_MINOR,
-            LWIP_VERSION_REVISION);
-    printf_("Micropython version %d.%d.%d\r\n", MICROPY_VERSION_MAJOR,
-            MICROPY_VERSION_MINOR, MICROPY_VERSION_MICRO);
-    printf_("FAT File System revision ID %d\r\n", _FATFS);
+    printf("Newlib version %d.%d.%d\r\n", __NEWLIB__, __NEWLIB_MINOR__,
+           __NEWLIB_PATCHLEVEL__);
+    printf("HAL version %lu.%lu.%lu.%lu\r\n", GET_HAL_VERSION_MAIN,
+           GET_HAL_VERSION_SUB1, GET_HAL_VERSION_SUB2, GET_HAL_VERSION_RC);
+    printf("FreeRTOS version %d.%d.%d\r\n", tskKERNEL_VERSION_MAJOR,
+           tskKERNEL_VERSION_MINOR, tskKERNEL_VERSION_BUILD);
+    printf("CMSIS Version %lu.%lu\r\n", GET_CMSIS_VERSION_MAIN,
+           GET_CMSIS_VERSION_SUB);
+    printf("LwIP version %d.%d.%d\r\n", LWIP_VERSION_MAJOR, LWIP_VERSION_MINOR,
+           LWIP_VERSION_REVISION);
+    printf("Micropython version %d.%d.%d\r\n", MICROPY_VERSION_MAJOR,
+           MICROPY_VERSION_MINOR, MICROPY_VERSION_MICRO);
+    printf("FAT File System revision ID %d\r\n", _FATFS);
 
 #ifdef PORTENTA_H7
 #pragma message(">>> Building for PORTENTA H7 <<<")

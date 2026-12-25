@@ -101,8 +101,8 @@ static void ftp_start_task(server_stru_t *data, uint8_t index) {
     data->number = index;
 
     // change name
-    char name[12] = {0};
-    snprintf_(name, 12, "ftp_task_%d", data->number);
+    char name[14] = {0};
+    snprintf(name, 14, "ftp_task_%d", data->number);
 
     // start task with parameter
 #if FTP_TASK_STATIC == 1

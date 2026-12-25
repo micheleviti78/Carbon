@@ -27,12 +27,13 @@ set(WARN_FLAGS
 
 set(MISC_FLAGS
     -fno-common
-#    -fstack-usage
+    #    -fstack-usage
     -fdata-sections
     -ffunction-sections
     -funwind-tables
     -fno-omit-frame-pointer
     -fdelete-null-pointer-checks
+    -fno-builtin-printf
 )
 
 set(HAL_COMMON
@@ -54,12 +55,14 @@ add_compile_options(${WARN_FLAGS})
 add_compile_options(${MISC_FLAGS})
 add_compile_options(${HAL_COMMON})
 
-if (FREERTOS_USE_TRACE)
+if(FREERTOS_USE_TRACE)
     add_compile_definitions(FREERTOS_USE_TRACE)
     message("USING FREERTOS TRACING")
 endif()
 
 string(REPLACE ";" " " S_CPP_FLAGS "${CPP_FLAGS}")
+
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 set(CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS} ${S_CPP_FLAGS}")
 
@@ -73,12 +76,10 @@ string(REPLACE ";" " " S_ARM_FLAGS "${ARM_FLAGS}")
 
 set(LINK_FLAGS "${S_ARM_FLAGS} -Wl,--gc-sections \
     -Wl,--undefined=uxTopUsedPriority,--undefined=freeRTOSMemoryScheme \
+    -Wl,--wrap=malloc,--wrap=free,--wrap=_malloc_r,--wrap=_free_r \
+    -Wl,--wrap=_Znwj \
     -Wl,--no-warn-rwx-segments \
     -Wl,-Map=${PROJECT_NAME}.map,--cref")
-
-# Disabled: no corresponding linker wrappers are implemented.
-# -Wl,--wrap=malloc,--wrap=free,--wrap=_malloc_r,--wrap=_free_r
-# -Wl,--wrap=_Znwj
 
 set(CMAKE_EXE_LINKER_FLAGS "${LINK_FLAGS} -specs=${LDSPECS} -T${LDSCRIPT}")
 

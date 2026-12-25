@@ -1,5 +1,5 @@
 set(SOURCES
-	src/api/if_api.c
+    src/api/if_api.c
     src/api/api_lib.c
     src/api/api_msg.c
     src/api/err.c
@@ -9,9 +9,9 @@ set(SOURCES
     src/api/sockets.c
     src/api/tcpip.c
     src/netif/ethernet.c
-	src/core/altcp.c
-	src/core/altcp_alloc.c
-	src/core/altcp_tcp.c
+    src/core/altcp.c
+    src/core/altcp_alloc.c
+    src/core/altcp_tcp.c
     src/core/init.c
     src/core/ip.c
     src/core/mem.c
@@ -65,9 +65,9 @@ target_include_directories(${LWIP_LIB}
     ${PROJECT_CONFIG_DIR}
 )
 
-if (DEBUG_LWIP)
+if(DEBUG_LWIP)
     target_compile_definitions(${LWIP_LIB} PRIVATE -DLWIP_DEBUG)
-endif (DEBUG_LWIP)
+endif(DEBUG_LWIP)
 
 target_compile_options(${LWIP_LIB}
     PRIVATE
@@ -75,4 +75,4 @@ target_compile_options(${LWIP_LIB}
     -Wno-unused-variable
 )
 
-target_link_libraries(${LWIP_LIB} freertos_${PROJECT_NAME})
+target_link_libraries(${LWIP_LIB} printf_${PROJECT_NAME} freertos_${PROJECT_NAME})

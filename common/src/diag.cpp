@@ -46,16 +46,16 @@ void carbon_raw_diag_print(const char *format, ...) {
     LockGuard<HSEMSpinLock<HSEM_ID::Diag>> Lock(hsemDiag);
     va_list vl;
     va_start(vl, format);
-    vprintf_(format, vl);
+    vprintf(format, vl);
     va_end(vl);
-    printf_("\r\n");
+    printf("\r\n");
 }
 
 void carbon_diag_push(const char *format, ...) {
     va_list vl;
     va_start(vl, format);
     /*getting stream length*/
-    int len = vsnprintf_(nullptr, 0, format, vl);
+    int len = vsnprintf(nullptr, 0, format, vl);
     va_end(vl);
     diagFifoClass::ContextPush context(diagFifo, len, hsemDiag);
     if (context.isOverflow()) {

@@ -26,13 +26,13 @@
 
 #pragma once
 
-#include <cassert>
+#include <carbon/common.hpp>
 #include <functional>
 #include <type_traits>
 #include <utility>
 
 #ifndef SG14_INPLACE_FUNCTION_THROW
-#define SG14_INPLACE_FUNCTION_THROW(x) assert(0)
+#define SG14_INPLACE_FUNCTION_THROW(x) carbon_assert(__LINE__, __FILE__, #x)
 #endif
 
 namespace CARBON {
@@ -83,7 +83,9 @@ static_assert(alignof(std::aligned_storage_t<sizeof(void *)>) ==
               "D");
 #endif
 
-template <typename T> struct wrapper { using type = T; };
+template <typename T> struct wrapper {
+    using type = T;
+};
 
 template <typename R, typename... Args> struct vtable {
     using storage_ptr_t = void *;
@@ -107,7 +109,7 @@ template <typename R, typename... Args> struct vtable {
 
     template <typename C>
     explicit constexpr vtable(wrapper<C>) noexcept
-        : invoke_ptr{[](storage_ptr_t storage_ptr, Args &&... args) -> R {
+        : invoke_ptr{[](storage_ptr_t storage_ptr, Args &&...args) -> R {
               return (*static_cast<C *>(storage_ptr))(
                   static_cast<Args &&>(args)...);
           }},
@@ -287,7 +289,7 @@ public:
     }
 
     template <size_t Cap, size_t Align>
-    operator inplace_function<R(Args...), Cap, Align>() &&noexcept {
+    operator inplace_function<R(Args...), Cap, Align>() && noexcept {
         static_assert(
             inplace_function_detail::is_valid_inplace_dst<Cap, Align, Capacity,
                                                           Alignment>::value,

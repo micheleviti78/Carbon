@@ -65,7 +65,7 @@ static void ftp_send(ftp_data_t *ftp, const char *fmt, ...) {
     va_start(args, fmt);
 
     // Write string to buffer
-    vsnprintf_(send_buffer, FTP_BUF_SIZE, fmt, args);
+    vsnprintf(send_buffer, FTP_BUF_SIZE, fmt, args);
 
     // Close vaarg list
     va_end(args);
@@ -88,7 +88,7 @@ static void ftp_send(ftp_data_t *ftp, const char *fmt, ...) {
 //    pointer to string
 
 static char *data_time_to_str(char *str, uint16_t date, uint16_t time) {
-    snprintf_(str, 25, "%04d%02d%02d%02d%02d%02d",
+    snprintf(str, 25, "%04d%02d%02d%02d%02d%02d",
               ((date & 0xFE00) >> 9) + 1980, (date & 0x01E0) >> 5,
               date & 0x001F, (time & 0xF800) >> 11, (time & 0x07E0) >> 5,
               (time & 0x001F) << 1);
@@ -711,15 +711,15 @@ static void ftp_cmd_list(ftp_data_t *ftp) {
 
         // list command given? (to give support for NLST)
         if (strcmp(ftp->command, "LIST"))
-            snprintf_(dir_name_buf, FTP_BUF_SIZE, "%s\r\n",
+            snprintf(dir_name_buf, FTP_BUF_SIZE, "%s\r\n",
                       ftp->lfn[0] == 0 ? ftp->finfo.fname : ftp->lfn);
         // is it a directory?
         else if (ftp->finfo.fattrib & AM_DIR)
-            snprintf_(dir_name_buf, FTP_BUF_SIZE, "+/,\t%s\r\n",
+            snprintf(dir_name_buf, FTP_BUF_SIZE, "+/,\t%s\r\n",
                       ftp->lfn[0] == 0 ? ftp->finfo.fname : ftp->lfn);
         // just a file
         else
-            snprintf_(dir_name_buf, FTP_BUF_SIZE, "+r,s%lu,\t%s\r\n",
+            snprintf(dir_name_buf, FTP_BUF_SIZE, "+r,s%lu,\t%s\r\n",
                       ftp->finfo.fsize,
                       ftp->lfn[0] == 0 ? ftp->finfo.fname : ftp->lfn);
 
@@ -774,7 +774,7 @@ static void ftp_cmd_mlsd(ftp_data_t *ftp) {
         // does the file have a date?
         if (ftp->finfo.fdate != 0) {
             char date_str[64];
-            snprintf_(
+            snprintf(
                 buf, FTP_BUF_SIZE, "Type=%s;Size=%lu;Modify=%s; %s\r\n",
                 ftp->finfo.fattrib & AM_DIR ? "dir" : "file", ftp->finfo.fsize,
                 data_time_to_str(date_str, ftp->finfo.fdate, ftp->finfo.ftime),
@@ -782,7 +782,7 @@ static void ftp_cmd_mlsd(ftp_data_t *ftp) {
         }
         // file has no date
         else {
-            snprintf_(buf, FTP_BUF_SIZE, "Type=%s;Size=%lu; %s\r\n",
+            snprintf(buf, FTP_BUF_SIZE, "Type=%s;Size=%lu; %s\r\n",
                       ftp->finfo.fattrib & AM_DIR ? "dir" : "file",
                       ftp->finfo.fsize,
                       ftp->lfn[0] == 0 ? ftp->finfo.fname : ftp->lfn);

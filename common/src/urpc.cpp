@@ -16,11 +16,32 @@
  ******************************************************************************
  */
 
+#include <carbon/common.hpp>
 #include <carbon/diag.hpp>
+#include <carbon/hsem.hpp>
 #include <carbon/sync.hpp>
 #include <carbon/urpc.hpp>
 
 namespace CARBON {
+#ifdef CORE_CM7 /*CM7*/
+#define SEND_BUFFER_LOCK hsemURPCCM7Buffer
+#define SEND_BUFFER_CLASS uPRCCM7FifoClass
+#define SEND_BUFFER uPRCCM7Fifo
+#define RECEIVE_BUFFER_LOCK hsemURPCCM4Buffer
+#define RECEIVE_BUFFER_CLASS uPRCCM4FifoClass
+#define RECEIVE_BUFFER uPRCCM4Fifo
+#define NOTIFY_CPU hsemURPCCM4Notification
+#else /*CM4*/
+#define SEND_BUFFER_LOCK hsemURPCCM4Buffer
+#define SEND_BUFFER_CLASS uPRCCM4FifoClass
+#define SEND_BUFFER uPRCCM4Fifo
+#define RECEIVE_BUFFER_LOCK hsemURPCCM7Buffer
+#define RECEIVE_BUFFER_CLASS uPRCCM7FifoClass
+#define RECEIVE_BUFFER uPRCCM7Fifo
+#define NOTIFY_CPU hsemURPCCM7Notification
+#endif
+
+const char *strTest = "Hakuna Matata";
 
 BinarySemaphore uRPCNotification;
 
@@ -44,7 +65,7 @@ uRPCFuture::~uRPCFuture() {
     {
         LockGuard<Mutex> lockGuard(requestSlot_.mutex);
         requestSlot_.futureAlive = false;
-        if (requestSlot_.responseReceived)
+        if (!requestSlot_.responseReceived)
             isToRelease = true;
     }
     if (isToRelease) {
@@ -63,11 +84,7 @@ uPRC_ERROR_ID uRPCFuture::wait() {
 }
 
 bool uRPCFuture::get(void *data, uint32_t size) {
-#ifdef CORE_CM7 /*CM7*/
-/*copy data from uPRCCM7Fifo*/
-#else /*CM4*/
-/*copy data from uPRCCM4Fifo*/
-#endif
+    /*pull data from receive buffer*/
     return true;
 }
 
@@ -77,49 +94,118 @@ bool uRPC::init() {
     requestPool_.init(reinterpret_cast<uint32_t>(requestStorage),
                       sizeof(requestStorage));
     RequestSlot *request;
-    uint8_t *memory;
+    uint8_t *memory[N_uRPC_REQUESTS];
     for (uint32_t i = 0; i < N_uRPC_REQUESTS; i++) {
-        auto res = requestPool_.allocate(&memory);
-        if (!res || !memory) {
-            RAW_DIAG(uRPC_DIAG "init error: cannot allocate request %lu", i);
+        auto res = requestPool_.allocate(&memory[i]);
+        if (!res || !memory[i]) {
+            DIAG(uRPC_DIAG "init error: cannot allocate request %lu", i);
             return false;
         }
-        request = reinterpret_cast<RequestSlot *>(memory);
+        // DIAG(uRPC_DIAG "allocate in init %p", memory[i]);
+        request = reinterpret_cast<RequestSlot *>(memory[i]);
         new (request) RequestSlot();
         request->tokenId = i;
-        res = requestPool_.free(reinterpret_cast<uint8_t *>(request));
+    }
+    for (uint32_t i = 0; i < N_uRPC_REQUESTS; i++) {
+        auto res = requestPool_.free(reinterpret_cast<uint8_t *>(memory[i]));
         if (!res) {
-            RAW_DIAG(uRPC_DIAG "init error: cannot free request %lu", i);
+            DIAG(uRPC_DIAG "init error: cannot free request %lu", i);
             return false;
         }
     }
     mutex_.init();
     uRPCNotification.init();
+    DIAG(uRPC_DIAG "init urpc done");
     return true;
 }
 
-Result<uRPCFuture> uRPC::request(uPRC_FUNCTION_ID function_id, void *data,
+Result<uRPCFuture> uRPC::request(uPRC_FUNCTION_ID function_id, const void *data,
                                  uint32_t size) {
     uint8_t *memory;
     auto res = requestPool_.allocate(&memory);
     if (!res || !memory) {
-        RAW_DIAG(uRPC_DIAG "cannot allocate request with function id %u",
-                 static_cast<uint16_t>(function_id));
+        DIAG(uRPC_DIAG "cannot allocate request with function id %u",
+             static_cast<uint16_t>(function_id));
 
         return InternalError;
     }
     auto *request = reinterpret_cast<RequestSlot *>(memory);
+    DIAG(uRPC_DIAG "request->token %lu", request->tokenId);
+
     configureRequestSlot(request);
     inplace_function<void(uint32_t)> release = [this](uint32_t id) {
         return releaseRequestSlot(id);
     };
     uRPCFuture future(*request, release);
-#ifdef CORE_CM7 /*CM7*/
-/*push data into uPRCCM7Fifo and notify CM4*/
-#else /*CM4*/
-/*push data into uPRCCM4Fifo and notify CM7*/
-#endif
-    return future;
+
+    if (!pushRequest(request->tokenId, function_id,
+                     static_cast<const uint8_t *>(data), size)) {
+        DIAG(uRPC_DIAG "failed to push reqest function id %lu and token %lu",
+             static_cast<uint32_t>(function_id), request->tokenId);
+        releaseRequestSlot(request->tokenId);
+        return InternalError;
+    }
+
+    return InternalError;
+}
+
+bool uRPC::pushRequest(uint32_t token, uPRC_FUNCTION_ID functionID,
+                       const void *data, uint32_t dataSize) {
+    FrameHeader frameHeader;
+    RequestHeader requestHeader;
+    frameHeader.type = MessageType::Request;
+    requestHeader.tokenId = token;
+    requestHeader.functionId = functionID;
+    requestHeader.payloadSize = dataSize;
+
+    uint32_t lengthFrame = sizeof(FrameHeader);
+    uint32_t lengthRequest = sizeof(RequestHeader);
+
+    uint32_t totalSize = lengthFrame + lengthRequest + dataSize;
+
+    SEND_BUFFER_CLASS::ContextPush context(SEND_BUFFER, totalSize,
+                                           SEND_BUFFER_LOCK);
+
+    if (context.isOverflow()) {
+        DIAG(uRPC_DIAG "cannot allocate message");
+        return false;
+    }
+
+    if (!pushIntoBuffer(context,
+                        reinterpret_cast<const uint8_t *>(&frameHeader),
+                        lengthFrame)) {
+        DIAG(uRPC_DIAG "cannot push frame header");
+        return false;
+    }
+
+    if (!pushIntoBuffer(context,
+                        reinterpret_cast<const uint8_t *>(&requestHeader),
+                        lengthRequest)) {
+        DIAG(uRPC_DIAG "cannot push request header");
+        return false;
+    }
+
+    if (!pushIntoBuffer(context, reinterpret_cast<const uint8_t *>(data),
+                        dataSize)) {
+        DIAG(uRPC_DIAG "cannot push request data");
+        return false;
+    }
+
+    // DIAG(uRPC_DIAG "total data size sent %lu", totalSize);
+
+    NOTIFY_CPU.get();
+    NOTIFY_CPU.release();
+
+    return true;
+}
+
+bool uRPC::pushIntoBuffer(SEND_BUFFER_CLASS::ContextPush &context,
+                          const uint8_t *data, uint32_t size) {
+    for (uint32_t i = 0; i < size; i++) {
+        if (!context.push(data[i]))
+            return false;
+    }
+    return true;
 }
 
 void uRPC::configureRequestSlot(RequestSlot *request) {
@@ -141,13 +227,145 @@ void uRPC::configureRequestSlot(RequestSlot *request) {
 }
 
 void uRPC::run() {
-    /*the fucntion runs in a separate thread waiting on notifcation from CM4
-     * in order to pull from uPRCCM7Fifo*/
+    DIAG(uRPC_DIAG "running loop");
+    while (1) {
+        uRPCNotification.acquire();
+        {
+            RECEIVE_BUFFER_CLASS::ContextPull context(RECEIVE_BUFFER,
+                                                      RECEIVE_BUFFER_LOCK);
+            pullMessage(context);
+        }
+    }
+}
+
+bool uRPC::pullMessage(RECEIVE_BUFFER_CLASS::ContextPull &context) {
+    uint32_t dataLengthByte1;
+    uint32_t dataLengthByte2;
+    uint32_t dataPtr1;
+    uint32_t dataPtr2;
+
+    context.getDataLengthByte(dataLengthByte1, dataLengthByte2);
+    context.getDataPtr(dataPtr1, dataPtr2);
+
+    // DIAG(uRPC_DIAG "dataLengthByte1 %lu", dataLengthByte1);
+    // DIAG(uRPC_DIAG "dataLengthByte2 %lu", dataLengthByte2);
+
+    const size_t len1 = dataLengthByte1;
+    const size_t len2 = dataLengthByte2;
+
+    if ((dataLengthByte1 + dataLengthByte2) != 27)
+        carbon_assert(__LINE__, __FILE__, "error in the buffer");
+
+    const uint8_t *ptr1 = reinterpret_cast<const uint8_t *>(dataPtr1);
+    const uint8_t *ptr2 = reinterpret_cast<const uint8_t *>(dataPtr2);
+
+    if ((len1 && !ptr1) || (len2 && !ptr2)) {
+        DIAG(uRPC_DIAG "no data available");
+        return false;
+    }
+
+    const size_t available = len1 + len2;
+    size_t offset = 0;
+
+    while (offset < available) {
+        const size_t remaining = available - offset;
+
+        // FrameHeader
+        if (remaining < sizeof(FrameHeader)) {
+            DIAG(uRPC_DIAG "incomplete frame header");
+            return false;
+        }
+
+        FrameHeader frameHeader;
+
+        if (!copyOut(ptr1, len1, ptr2, len2, offset, &frameHeader,
+                     sizeof(frameHeader)))
+            return false;
+
+        if (frameHeader.magic != uRPC_MAGIC) {
+            DIAG(uRPC_DIAG "magic number not matching");
+            return false;
+        }
+
+        size_t messageSize = sizeof(FrameHeader);
+
+        // Message Handler
+        switch (frameHeader.type) {
+
+        case MessageType::Request: {
+            const size_t requestOffset = offset + messageSize;
+
+            if (remaining - messageSize < sizeof(RequestHeader)) {
+                DIAG(uRPC_DIAG "incomplete request header");
+                return false;
+            }
+
+            RequestHeader requestHeader;
+
+            if (!copyOut(ptr1, len1, ptr2, len2, requestOffset, &requestHeader,
+                         sizeof(requestHeader)))
+                return false;
+
+            messageSize += sizeof(RequestHeader);
+
+            if (requestHeader.payloadSize > remaining - messageSize) {
+                DIAG(uRPC_DIAG "incomplete request payload");
+                return false;
+            }
+
+            void *payload = nullptr;
+
+            if (requestHeader.payloadSize > 0) {
+                payload = pvPortMalloc(requestHeader.payloadSize);
+
+                if (!payload) {
+                    DIAG(uRPC_DIAG "error allocation for request data");
+                    return false;
+                }
+
+                const size_t payloadOffset = offset + messageSize;
+
+                if (!copyOut(ptr1, len1, ptr2, len2, payloadOffset, payload,
+                             requestHeader.payloadSize)) {
+                    vPortFree(payload);
+                    return false;
+                }
+
+                if (requestHeader.functionId == uPRC_FUNCTION_ID::ECHO) {
+                    DIAG(uRPC_DIAG "%s",
+                         reinterpret_cast<const char *>(payload));
+                    osDelay(100);
+                }
+            }
+
+            messageSize += requestHeader.payloadSize;
+
+            vPortFree(payload);
+            break;
+        }
+
+        case MessageType::Response:
+            // ResponseHeader
+            break;
+
+        case MessageType::Notification:
+            /* to be implemented */
+            break;
+
+        default:
+            DIAG(uRPC_DIAG "unknown message type");
+            return false;
+        }
+
+        offset += messageSize;
+    }
+
+    return true;
 }
 
 void uRPC::releaseRequestSlot(uint32_t tokenId) {
     if (tokenId >= N_uRPC_REQUESTS) {
-        RAW_DIAG(uRPC_DIAG "token not valid! %lu", tokenId);
+        DIAG(uRPC_DIAG "token not valid! %lu", tokenId);
         return;
     }
     RequestSlot *requestSlot;
@@ -156,14 +374,14 @@ void uRPC::releaseRequestSlot(uint32_t tokenId) {
         requestSlot = requestSlotAllocated_[tokenId];
 
         if (!requestSlot) {
-            RAW_DIAG(uRPC_DIAG "cannot release request slot %lu", tokenId);
+            DIAG(uRPC_DIAG "cannot release request slot %lu", tokenId);
             return;
         }
 
         requestSlotAllocated_[tokenId] = nullptr;
     }
     if (!requestPool_.free(reinterpret_cast<uint8_t *>(requestSlot))) {
-        RAW_DIAG(uRPC_DIAG "cannot free request slot %lu", tokenId);
+        DIAG(uRPC_DIAG "cannot free request slot %lu", tokenId);
     }
 }
 
@@ -172,7 +390,7 @@ bool uRPC::setRequestHanlder(uPRC_FUNCTION_ID function_id,
     LockGuard<Mutex> lockGuard(mutex_);
     auto id = static_cast<uint32_t>(function_id);
     if (requestHandlerList_[id]) {
-        RAW_DIAG(uRPC_DIAG "handler for function_id %lu alreadz set", id);
+        DIAG(uRPC_DIAG "handler for function_id %lu alreadz set", id);
         return false;
     }
     requestHandlerList_[id] = handler;

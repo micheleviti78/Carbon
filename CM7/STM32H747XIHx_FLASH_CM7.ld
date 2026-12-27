@@ -214,6 +214,14 @@ _sdram_heap_region_size = _sdram_heap_region_end - _sdram_heap_region_start;
   	. = ALIGN(4);
   	KEEP(*(.trace_fifo));
   	. = ALIGN(4);
+  	KEEP(*(.uPRCCM4_buffer));
+  	. = ALIGN(4);
+  	KEEP(*(.uPRCCM4_fifo));
+  	. = ALIGN(4);
+  	KEEP(*(.uPRCCM7_buffer));
+  	. = ALIGN(4);
+  	KEEP(*(.uPRCCM7_fifo));
+  	. = ALIGN(4);
   	KEEP(*(.sync_flag));
   	. = ALIGN(4);
   	_ebss_shared = .;         /* define a global symbol at bss_share end */

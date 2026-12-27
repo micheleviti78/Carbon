@@ -249,7 +249,7 @@ public:
     PREVENT_COPY_AND_MOVE(MemoryPoolRaw)
 
     bool init(uint32_t startAddress, uint32_t size) {
-        LockGuard<LockType> lockGuard(lock_);
+        lock_.init();
         if (isInitislized_) {
             RAW_DIAG("already initialized");
             return false;
@@ -280,7 +280,7 @@ public:
 
     inline bool allocate(uint8_t **block) {
         LockGuard<LockType> lockGuard(lock_);
-        if (isInitislized_) {
+        if (!isInitislized_) {
             RAW_DIAG("cannot allocate, pool not initilazed");
             return false;
         }
@@ -293,7 +293,7 @@ public:
     }
     inline bool free(uint8_t *block) {
         LockGuard<LockType> lockGuard(lock_);
-        if (isInitislized_) {
+        if (!isInitislized_) {
             RAW_DIAG("cannot free, pool not initilazed");
             return false;
         }

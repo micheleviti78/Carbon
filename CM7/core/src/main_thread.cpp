@@ -25,8 +25,13 @@
 #include <carbon/sd_thread.hpp>
 #include <carbon/tcp_test_thread.hpp>
 #include <carbon/trace_thread.hpp>
+#include <carbon/urpc.hpp>
+
+#include <cstring>
 
 #include <cmsis_os.h>
+
+const char *str = "Hakuna Matata";
 
 #if 0
 static uint32_t buffer1 __attribute__((aligned(4))) = 0xA5A5A5A5;
@@ -80,6 +85,19 @@ void MainThread::run() {
     start_micropython();
 
     ftpThread.start();
+
+    auto &uRPC = CARBON::getURPC();
+
+    if (!uRPC.init()) {
+        DIAG(uRPC_DIAG "uRPC instance not initialized");
+    } else {
+        DIAG(uRPC_DIAG "uRPC instance, initialized, starting");
+        uRPC.start();
+    }
+
+    size_t size = strlen(str);
+
+    uRPC.request(CARBON::uPRC_FUNCTION_ID::ECHO, str, size + 1);
 
 #if 0
         tcpTestThread.start();

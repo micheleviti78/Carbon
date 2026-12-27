@@ -31,6 +31,8 @@ extern "C" {
 #endif
 void carbon_assert(unsigned long line, const char *filename,
                    const char *message) __attribute__((noreturn));
+bool copyOut(const uint8_t *ptr1, size_t len1, const uint8_t *ptr2, size_t len2,
+             size_t offset, void *destination, size_t size);
 #ifdef __cplusplus
 }
 #endif
@@ -62,4 +64,3 @@ void carbon_assert(unsigned long line, const char *filename,
 
 #define ALIGN(value, alignment) ((value + alignment - 1)) & (~(alignment - 1))
 #define CACHE_ALIGNMENT 32
-// end of the file

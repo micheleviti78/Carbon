@@ -127,7 +127,7 @@ void low_level_init() {
     hsemInit();
 
     /*uPRCNotification for the CM4*/
-    hsemURPCCM4Notification.enableNotification();
+    hsemURPCCM7Notification.enableNotification();
 
     /*Take HSEM */
     hSemInitSync.get();

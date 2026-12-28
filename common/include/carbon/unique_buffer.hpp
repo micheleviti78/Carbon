@@ -37,7 +37,7 @@ public:
     }
     UniqueBuffer &operator=(UniqueBuffer &&other) {
         if (this != &other) {
-            vPortFree(ptr_);
+            reset();
             ptr_ = other.ptr_;
             size_ = other.size_;
             other.ptr_ = nullptr;

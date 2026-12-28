@@ -18,6 +18,7 @@
 
 #include <carbon/diag.hpp>
 #include <carbon/main_thread.hpp>
+#include <carbon/urpc.hpp>
 
 #include <stm32h7xx_hal.h>
 
@@ -30,9 +31,18 @@ extern "C" {
  * @retval int
  */
 int main(void) {
+    auto &uRPC = CARBON::getURPC();
+
     DIAG(SYSTEM_DIAG "CM7 ready");
 
     mainThread.start();
+
+    if (!uRPC.init()) {
+        DIAG(uRPC_DIAG "uRPC instance not initialized");
+    } else {
+        DIAG(uRPC_DIAG "uRPC instance initialized");
+        uRPC.start();
+    }
 
     DIAG(SYSTEM_DIAG "starting OS");
 

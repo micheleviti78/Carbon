@@ -22,17 +22,24 @@
 
 #include <cmsis_os.h>
 
+const char *str = "la minzione notturna";
+
 MainThread::MainThread()
     : Thread("main_thread", osPriorityNormal, configMINIMAL_STACK_SIZE * 5) {}
 
 void MainThread::run() {
     auto &uRPC = CARBON::getURPC();
 
-    if (!uRPC.init()) {
-        DIAG(uRPC_DIAG "uRPC instance not initialized");
-    } else {
-        DIAG(uRPC_DIAG "uRPC instance, initialized, starting");
-        uRPC.start();
+    size_t size = strlen(str);
+
+    auto future = uRPC.request(CARBON::uPRC_FUNCTION_ID::ECHO, str, size + 1);
+
+    if (future.hasValue()) {
+        DIAG(uRPC_DIAG "waiting ECHO");
+        future.value().wait();
+        auto buffer = future.value().get();
+        DIAG(uRPC_DIAG "ECHO received: %s",
+             reinterpret_cast<const char *>(buffer.data()));
     }
 
     while (1) {

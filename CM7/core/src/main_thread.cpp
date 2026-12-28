@@ -97,7 +97,15 @@ void MainThread::run() {
 
     size_t size = strlen(str);
 
-    uRPC.request(CARBON::uPRC_FUNCTION_ID::ECHO, str, size + 1);
+    auto future = uRPC.request(CARBON::uPRC_FUNCTION_ID::ECHO, str, size + 1);
+
+    if (future.hasValue()) {
+        DIAG(uRPC_DIAG "waiting ECHO");
+        future.value().wait();
+        auto buffer = future.value().get();
+        DIAG(uRPC_DIAG "ECHO received: %s",
+             reinterpret_cast<const char *>(buffer.data()));
+    }
 
 #if 0
         tcpTestThread.start();

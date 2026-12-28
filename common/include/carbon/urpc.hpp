@@ -25,6 +25,7 @@
 #include <carbon/semaphore.hpp>
 #include <carbon/shared_memory.hpp>
 #include <carbon/thread.hpp>
+#include <carbon/unique_buffer.hpp>
 
 #ifdef CORE_CM7 /*CM7*/
 #define SEND_BUFFER_LOCK hsemURPCCM7Buffer
@@ -64,11 +65,10 @@ using RequestHandler = inplace_function<uPRC_ERROR_ID(
 
 struct RequestSlot {
     BinarySemaphore semaphore;
-    Mutex mutex;
+    static Mutex mutex;
     uint32_t tokenId{0};
     uPRC_ERROR_ID errorId{uPRC_ERROR_ID::OK};
-    uint8_t *data{nullptr};
-    uint32_t size{0};
+    UniqueBuffer buffer;
     bool responseReceived{false};
     bool futureAlive{false};
 };
@@ -87,7 +87,7 @@ struct RequestHeader {
 };
 
 struct ResponseHeader {
-    uint32_t token_id;
+    uint32_t tokenId;
     uPRC_FUNCTION_ID functionId;
     uPRC_ERROR_ID errorId;
     uint16_t payloadSize;
@@ -109,7 +109,7 @@ public:
     uRPCFuture &operator=(uRPCFuture &&) = delete;
     uRPCFuture(uRPCFuture &&future);
     uPRC_ERROR_ID wait();
-    bool get(void *data, uint32_t size);
+    UniqueBuffer get();
 
 private:
     RequestSlot &requestSlot_;
@@ -135,14 +135,13 @@ private:
 
     RequestAllocator requestAllocator_;
     MemoryPoolRaw<RequestAllocator, Mutex, N_uRPC_REQUESTS> requestPool_;
-    RequestSlot *requestSlotAllocated_[N_uRPC_REQUESTS]{};
+    uint32_t requestSlotAllocated_[N_uRPC_REQUESTS]{0};
     void releaseRequestSlot(uint32_t tokenId);
     void configureRequestSlot(RequestSlot *request);
     bool pushRequest(uint32_t token, uPRC_FUNCTION_ID functionID,
                      const void *data, uint32_t dataSize);
     bool pushIntoBuffer(SEND_BUFFER_CLASS::ContextPush &context,
                         const uint8_t *data, uint32_t size);
-    Mutex mutex_;
     RequestHandler requestHandlerList_[functionIDCount];
     bool pullMessage(RECEIVE_BUFFER_CLASS::ContextPull &context);
 };

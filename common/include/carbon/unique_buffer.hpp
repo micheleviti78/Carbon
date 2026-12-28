@@ -19,18 +19,17 @@
 #pragma once
 
 #include <carbon/common.hpp>
-#include <carbon/diag.hpp>
-#include <carbon/irq.hpp>
 
 #include <cmsis_os.h>
 
 namespace CARBON {
 class UniqueBuffer {
 public:
+    UniqueBuffer() = default;
     UniqueBuffer(uint32_t size)
         : ptr_(static_cast<uint8_t *>(pvPortMalloc(size))),
           size_(ptr_ ? size : 0) {}
-    ~UniqueBuffer() { vPortFree(ptr_); }
+    ~UniqueBuffer() { reset(); }
     UniqueBuffer(UniqueBuffer &&other) noexcept
         : ptr_(other.ptr_), size_(other.size_) {
         other.ptr_ = nullptr;
@@ -51,12 +50,17 @@ public:
     uint8_t *data() { return ptr_; }
     const uint8_t *data() const { return ptr_; }
     uint8_t &operator[](uint32_t index) {
-        CARBON_ASSERT(index < size_);
+        ASSERT(index < size_);
         return ptr_[index];
     }
     const uint8_t &operator[](uint32_t index) const {
-        CARBON_ASSERT(index < size_);
+        ASSERT(index < size_);
         return ptr_[index];
+    }
+    void reset() {
+        vPortFree(ptr_);
+        ptr_ = nullptr;
+        size_ = 0;
     }
 
 private:

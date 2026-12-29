@@ -80,7 +80,7 @@ Hardware-sem​​aphore-backed spinlocks protect FIFO operations when both proc
 
 The implementation also provides synchronization flags and helper functions for waiting on, setting and resetting synchronization bits. Data synchronization barriers are used where appropriate, and synchronization waits have a timeout that invokes `Error_Handler()`.
 
-### Remote Procedure Calls (uRPC)
+#### Remote Procedure Calls (uRPC)
 
 Carbon provides a lightweight Remote Procedure Call (uRPC) mechanism built on top of its shared-memory IPC infrastructure.
 

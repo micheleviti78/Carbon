@@ -80,23 +80,39 @@ Hardware-sem​​aphore-backed spinlocks protect FIFO operations when both proc
 
 The implementation also provides synchronization flags and helper functions for waiting on, setting and resetting synchronization bits. Data synchronization barriers are used where appropriate, and synchronization waits have a timeout that invokes `Error_Handler()`.
 
-#### Current implementation: DIAG channel
+### Remote Procedure Calls (uRPC)
 
-The currently implemented IPC use case is the **DIAG FIFO**.
+Carbon provides a lightweight Remote Procedure Call (uRPC) mechanism built on top of its shared-memory IPC infrastructure.
 
-It is configured as follows:
+uRPC allows either processor to invoke functions implemented on the other processor, providing a symmetric communication model between CM7 and CM4.
 
-| Property | Configuration |
-| :--- | :--- |
-| Element type | `uint8_t` |
-| FIFO capacity | 4096 elements |
-| Storage | Shared memory |
-| Synchronization | Hardware semaphore |
-| Purpose | Diagnostic message exchange |
+The implementation provides:
 
-The shared buffer reserves an additional slot for the FIFO implementation.
+- **Bidirectional communication:** Both CM7 and CM4 can initiate RPC requests.
+- **Request/response mechanism:** Each request is associated with a unique token used to match incoming responses.
+- **Asynchronous API:** Requests return a `Future` that represents the pending operation.
+- **Task synchronization:** Futures use FreeRTOS synchronization primitives to block the calling task until the response is received, avoiding busy-waiting.
+- **Shared-memory transport:** Messages are exchanged through shared memory and hardware semaphore notifications.
 
-The DIAG channel is used to transfer diagnostic messages between CM7 and CM4. It provides a practical first application of the IPC infrastructure.
+The current implementation includes an ECHO operation, which serves as the first working example of remote function invocation.
+
+The uRPC implementation is located in the `common/` directory.
+
+#### Diagnostics console
+
+Another implemented IPC use case is the **DIAG FIFO**.
+
+An additional slot in the shared buffer is reserved for the FIFO implementation.
+
+The DIAG channel is used by both CM7 and CM4 to store diagnostic messages. A dedicated low-priority task running on the CM7 retrieves these messages from the FIFO and forwards them over UART1.
+
+The UART is configured as follows:
+
+- **Baud rate:** 115200
+- **Data bits:** 8
+- **Stop bits:** 1
+- **Parity:** None
+- **Flow control:** None
 
 #### Extending IPC
 
@@ -124,9 +140,11 @@ The interpreter runs in its **own dedicated FreeRTOS task**, with its memory sta
 
 This architecture provides a separately provisioned memory area for the Python runtime while keeping interpreter execution integrated into the firmware's normal task scheduling model.
 
-MicroPython can access native firmware functionality through custom modules. The current test implementation demonstrates this integration through a custom `led` module.
+Carbon supports extending MicroPython through custom native modules that expose firmware functionality to Python applications.
 
-The integration also includes a collection of examples and runtime tests covering Python language features, multithreading, hardware access, computational workloads and memory diagnostics.
+In addition to the existing `led` module, a native `urpc` module is planned to expose inter-processor RPC functionality to Python scripts, allowing MicroPython applications running on CM7 to invoke services provided by CM4.
+
+The integration also includes a collection of examples and runtime tests covering Python language features, multithreading, hardware access, computational workloads, and memory diagnostics.
 
 For further information, see:
 
@@ -253,36 +271,47 @@ cmake ..
 make
 ```
 
-## Flashing the Firmware
+### Flashing
 
-After compilation, four directories are generated in the project root:
+Carbon supports flashing each processor independently or programming both firmware images together.
 
-```text
-PORTENTA_H7_CM4/
-PORTENTA_H7_CM7/
-STM32H747_DISCO_CM4/
-STM32H747_DISCO_CM7/
-```
+**Individual firmware flashing**
 
-Each directory contains the compiled firmware binaries and Makefile targets for the corresponding processor core (CM4 or CM7) and hardware platform.
+Each CM7 and CM4 build directory provides its own `flash_ocd` target. This allows either processor to be updated independently.
 
-To flash the firmware, navigate to the respective build directories and execute `make flash_ocd`.
-
-For example, to flash a **Portenta H7**:
+For example, to flash only the Portenta H7 CM7 firmware:
 
 ```bash
 cd PORTENTA_H7_CM7/
 make flash_ocd
+```
 
-cd ../PORTENTA_H7_CM4/
+To flash only CM4:
+
+```bash
+cd PORTENTA_H7_CM4/
 make flash_ocd
 ```
 
-The CM7 firmware is flashed first, followed by the CM4 firmware.
+The same procedure applies to the STM32H747I-DISCO, using its corresponding build directories.
 
-For the **STM32H747-DISCO**, use the corresponding `STM32H747_DISCO_CM7/` and `STM32H747_DISCO_CM4/` directories.
+**Combined firmware flashing**
 
+The top-level CMake configuration also provides board-specific targets to flash both processors from a single combined firmware image:
 
+```bash
+make flash_portenta_h7
+```
+
+or:
+
+```bash
+make flash_stm32h747_disco
+```
+
+These targets first generate the combined firmware image and then program it using OpenOCD.
+
+This approach is convenient when updating both processors, while individual flashing is useful during development when only one firmware image has changed.
 
 For additional build options and generated artifact locations, consult the corresponding CMake configuration files.
 

@@ -19,8 +19,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#include "py/misc.h"
 #include "py/mpconfig.h"
+
+#include "py/misc.h"
 #include "py/obj.h"
 #include "py/objstr.h"
 #include "py/runtime.h"

@@ -20,9 +20,11 @@
 #include <carbon/pin.hpp>
 #include <carbon/urpc.hpp>
 
+#include <cstring>
+
 #include <cmsis_os.h>
 
-const char *str = "la minzione notturna";
+constexpr const char *CM4_TO_CM7_ECHO_TEST = "CM4_TO_CM7_ECHO_TEST";
 
 MainThread::MainThread()
     : Thread("main_thread", osPriorityNormal, configMINIMAL_STACK_SIZE * 5) {}
@@ -30,16 +32,26 @@ MainThread::MainThread()
 void MainThread::run() {
     auto &uRPC = CARBON::getURPC();
 
-    size_t size = strlen(str);
+    size_t size = strlen(CM4_TO_CM7_ECHO_TEST);
 
-    auto future = uRPC.request(CARBON::uPRC_FUNCTION_ID::ECHO, str, size + 1);
+    auto future = uRPC.request(CARBON::uPRC_FUNCTION_ID::ECHO,
+                               CM4_TO_CM7_ECHO_TEST, size + 1);
 
     if (future.hasValue()) {
-        DIAG(uRPC_DIAG "waiting ECHO");
+        DIAG(uRPC_DIAG "testing uRPC ECHO");
         future.value().wait();
         auto buffer = future.value().get();
-        DIAG(uRPC_DIAG "ECHO received: %s",
-             reinterpret_cast<const char *>(buffer.data()));
+        if (std::strcmp(reinterpret_cast<const char *>(buffer.data()),
+                        CM4_TO_CM7_ECHO_TEST) == 0) {
+            DIAG(uRPC_DIAG "uRPC ECHO successfully tested");
+        } else {
+            DIAG(uRPC_DIAG "uRPC ECHO error: strings do not match %s",
+                 reinterpret_cast<const char *>(buffer.data()));
+            DIAG(uRPC_DIAG "string length %lu", buffer.getSize());
+        }
+
+    } else {
+        DIAG(uRPC_DIAG "uPRC ECHO error");
     }
 
     while (1) {

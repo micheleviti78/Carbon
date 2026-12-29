@@ -31,7 +31,7 @@
 
 #include <cmsis_os.h>
 
-const char *str = "Hakuna Matata";
+constexpr const char *CM7_TO_CM4_ECHO_TEST = "CM7_TO_CM4_ECHO_TEST";
 
 #if 0
 static uint32_t buffer1 __attribute__((aligned(4))) = 0xA5A5A5A5;
@@ -95,16 +95,26 @@ void MainThread::run() {
         uRPC.start();
     }
 
-    size_t size = strlen(str);
+    size_t size = strlen(CM7_TO_CM4_ECHO_TEST);
 
-    auto future = uRPC.request(CARBON::uPRC_FUNCTION_ID::ECHO, str, size + 1);
+    auto future = uRPC.request(CARBON::uPRC_FUNCTION_ID::ECHO,
+                               CM7_TO_CM4_ECHO_TEST, size + 1);
 
     if (future.hasValue()) {
-        DIAG(uRPC_DIAG "waiting ECHO");
+        DIAG(uRPC_DIAG "testing uRPC ECHO");
         future.value().wait();
         auto buffer = future.value().get();
-        DIAG(uRPC_DIAG "ECHO received: %s",
-             reinterpret_cast<const char *>(buffer.data()));
+        if (std::strcmp(reinterpret_cast<const char *>(buffer.data()),
+                        CM7_TO_CM4_ECHO_TEST) == 0) {
+            DIAG(uRPC_DIAG "uRPC ECHO successfully tested");
+        } else {
+            DIAG(uRPC_DIAG "uRPC ECHO error: strings do not match %s",
+                 reinterpret_cast<const char *>(buffer.data()));
+            DIAG(uRPC_DIAG "string length %lu", buffer.getSize());
+        }
+
+    } else {
+        DIAG(uRPC_DIAG "uPRC ECHO error");
     }
 
 #if 0

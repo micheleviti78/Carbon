@@ -37,6 +37,7 @@ void carbon_diag_pull();
 #endif
 
 #define LWIP_DIAG "[lwip] "
+#define DIAG_DIAG "[diag] "
 #define SYSTEM_DIAG "[system] "
 #define TRACE_DIAG "[trace] "
 #define TEST_DIAG "[test] "

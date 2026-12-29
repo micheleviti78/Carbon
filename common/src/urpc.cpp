@@ -334,52 +334,70 @@ bool uRPC::pullMessage(RECEIVE_BUFFER_CLASS::ContextPull &context) {
                     return false;
                 }
 
+                // DIAG(uRPC_DIAG "got echo");
+                FrameHeader frameResponse;
+                frameResponse.type = MessageType::Response;
+                ResponseHeader response;
+                response.tokenId = requestHeader.tokenId;
+                response.functionId = requestHeader.functionId;
+                UniqueBuffer responsePayload;
                 if (requestHeader.functionId == uPRC_FUNCTION_ID::ECHO) {
-                    // DIAG(uRPC_DIAG "got echo");
-                    FrameHeader frameResponse;
-                    frameResponse.type = MessageType::Response;
-                    ResponseHeader response;
-                    response.errorId = uPRC_ERROR_ID::OK;
-                    response.tokenId = requestHeader.tokenId;
-                    response.functionId = requestHeader.functionId;
                     response.payloadSize = requestHeader.payloadSize;
-                    uint32_t totalSize = response.payloadSize +
-                                         sizeof(FrameHeader) +
-                                         sizeof(ResponseHeader);
-                    SEND_BUFFER_CLASS::ContextPush contextResponse(
-                        SEND_BUFFER, totalSize, SEND_BUFFER_LOCK);
-
-                    if (contextResponse.isOverflow()) {
-                        DIAG(uRPC_DIAG "cannot allocate response message");
-                        return false;
+                    responsePayload = std::move(payload);
+                    response.errorId = uPRC_ERROR_ID::OK;
+                } else {
+                    auto index = static_cast<uint32_t>(response.functionId);
+                    auto handler = requestHandlerList_[index];
+                    if (!handler) {
+                        response.errorId = uPRC_ERROR_ID::NO_REQUEST_HANDLER;
+                        response.payloadSize = 0;
+                    } else {
+                        auto res = handler(std::move(payload));
+                        if (!res.hasValue()) {
+                            response.errorId = uPRC_ERROR_ID::INTERNAL_ERROR;
+                            response.payloadSize = 0;
+                        } else {
+                            responsePayload = std::move(res.value());
+                        }
                     }
+                }
+                uint32_t totalSize = response.payloadSize +
+                                     sizeof(FrameHeader) +
+                                     sizeof(ResponseHeader);
+                SEND_BUFFER_CLASS::ContextPush contextResponse(
+                    SEND_BUFFER, totalSize, SEND_BUFFER_LOCK);
 
-                    if (!pushIntoBuffer(
-                            contextResponse,
-                            reinterpret_cast<const uint8_t *>(&frameResponse),
-                            sizeof(FrameHeader))) {
-                        DIAG(uRPC_DIAG "cannot push frame header for response");
-                        return false;
-                    }
+                if (contextResponse.isOverflow()) {
+                    DIAG(uRPC_DIAG "cannot allocate response message");
+                    return false;
+                }
 
-                    if (!pushIntoBuffer(
-                            contextResponse,
-                            reinterpret_cast<const uint8_t *>(&response),
-                            sizeof(ResponseHeader))) {
-                        DIAG(uRPC_DIAG "cannot push response header");
-                        return false;
-                    }
+                if (!pushIntoBuffer(
+                        contextResponse,
+                        reinterpret_cast<const uint8_t *>(&frameResponse),
+                        sizeof(FrameHeader))) {
+                    DIAG(uRPC_DIAG "cannot push frame header for response");
+                    return false;
+                }
 
-                    if (!pushIntoBuffer(
-                            contextResponse,
-                            reinterpret_cast<const uint8_t *>(payload.data()),
-                            payload.getSize())) {
+                if (!pushIntoBuffer(
+                        contextResponse,
+                        reinterpret_cast<const uint8_t *>(&response),
+                        sizeof(ResponseHeader))) {
+                    DIAG(uRPC_DIAG "cannot push response header");
+                    return false;
+                }
+
+                if (responsePayload.data() && responsePayload.getSize() > 0)
+                    if (!pushIntoBuffer(contextResponse,
+                                        reinterpret_cast<const uint8_t *>(
+                                            responsePayload.data()),
+                                        responsePayload.getSize())) {
                         DIAG(uRPC_DIAG "cannot push response data");
                         return false;
                     }
-                    NOTIFY_CPU.get();
-                    NOTIFY_CPU.release();
-                }
+                NOTIFY_CPU.get();
+                NOTIFY_CPU.release();
             }
 
             messageSize += requestHeader.payloadSize;
@@ -413,10 +431,12 @@ bool uRPC::pullMessage(RECEIVE_BUFFER_CLASS::ContextPull &context) {
                 return false;
             }
 
-            if (responseHeader.payloadSize > 0) {
-                UniqueBuffer payload(responseHeader.payloadSize);
+            UniqueBuffer payload;
 
-                if (!payload.data()) {
+            if (responseHeader.payloadSize > 0) {
+                UniqueBuffer payloadTemp(responseHeader.payloadSize);
+
+                if (!payloadTemp.data()) {
                     DIAG(uRPC_DIAG "error allocation for request data");
                     return false;
                 }
@@ -424,38 +444,40 @@ bool uRPC::pullMessage(RECEIVE_BUFFER_CLASS::ContextPull &context) {
                 const size_t payloadOffset = offset + messageSize;
 
                 if (!copyOut(ptr1, len1, ptr2, len2, payloadOffset,
-                             payload.data(), responseHeader.payloadSize)) {
+                             payloadTemp.data(), responseHeader.payloadSize)) {
                     return false;
                 }
 
-                // DIAG(uRPC_DIAG "%s",
-                //      reinterpret_cast<const char *>(payload.data()));
-                uint32_t token = responseHeader.tokenId;
-                bool isToRelease = false;
-                {
-                    LockGuard<Mutex> lockGuard(RequestSlot::mutex);
-                    // DIAG(uRPC_DIAG "token %lu", token);
-                    // DIAG(uRPC_DIAG "requestSlotAllocated_[token] %lu",
-                    //  requestSlotAllocated_[token]);
-                    if (!requestSlotAllocated_[token]) {
-                        DIAG(uRPC_DIAG "no request with token %lu", token);
-                        return true;
-                    }
-                    auto *requestSlot = reinterpret_cast<RequestSlot *>(
-                        requestSlotAllocated_[token]);
-                    requestSlot->responseReceived = true;
-                    if (!requestSlot->futureAlive)
-                        isToRelease = true;
-                    else {
-                        requestSlot->responseReceived = true;
-                        requestSlot->buffer = std::move(payload);
-                        // DIAG(uRPC_DIAG "releasing future");
-                        requestSlot->semaphore.release();
-                    }
-                }
-                if (isToRelease)
-                    releaseRequestSlot(token);
+                payload = std::move(payloadTemp);
             }
+
+            // DIAG(uRPC_DIAG "%s",
+            //      reinterpret_cast<const char *>(payload.data()));
+            uint32_t token = responseHeader.tokenId;
+            bool isToRelease = false;
+            {
+                LockGuard<Mutex> lockGuard(RequestSlot::mutex);
+                // DIAG(uRPC_DIAG "token %lu", token);
+                // DIAG(uRPC_DIAG "requestSlotAllocated_[token] %lu",
+                //  requestSlotAllocated_[token]);
+                if (!requestSlotAllocated_[token]) {
+                    DIAG(uRPC_DIAG "no request with token %lu", token);
+                    return true;
+                }
+                auto *requestSlot = reinterpret_cast<RequestSlot *>(
+                    requestSlotAllocated_[token]);
+                requestSlot->responseReceived = true;
+                if (!requestSlot->futureAlive)
+                    isToRelease = true;
+                else {
+                    requestSlot->errorId = responseHeader.errorId;
+                    requestSlot->buffer = std::move(payload);
+                    // DIAG(uRPC_DIAG "releasing future");
+                    requestSlot->semaphore.release();
+                }
+            }
+            if (isToRelease)
+                releaseRequestSlot(token);
 
             messageSize += responseHeader.payloadSize;
             break;

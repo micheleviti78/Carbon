@@ -30,28 +30,29 @@ MainThread::MainThread()
     : Thread("main_thread", osPriorityNormal, configMINIMAL_STACK_SIZE * 5) {}
 
 void MainThread::run() {
-    auto &uRPC = CARBON::getURPC();
+    {
+        auto &uRPC = CARBON::getURPC();
 
-    size_t size = strlen(CM4_TO_CM7_ECHO_TEST);
+        size_t size = strlen(CM4_TO_CM7_ECHO_TEST);
 
-    auto future = uRPC.request(CARBON::uPRC_FUNCTION_ID::ECHO,
-                               CM4_TO_CM7_ECHO_TEST, size + 1);
+        auto future = uRPC.request(CARBON::uPRC_FUNCTION_ID::ECHO,
+                                   CM4_TO_CM7_ECHO_TEST, size + 1);
 
-    if (future.hasValue()) {
-        DIAG(uRPC_DIAG "testing uRPC ECHO");
-        future.value().wait();
-        auto buffer = future.value().get();
-        if (std::strcmp(reinterpret_cast<const char *>(buffer.data()),
-                        CM4_TO_CM7_ECHO_TEST) == 0) {
-            DIAG(uRPC_DIAG "uRPC ECHO successfully tested");
+        if (future.hasValue()) {
+            DIAG(uRPC_DIAG "testing uRPC ECHO");
+            future.value().wait();
+            auto buffer = future.value().get();
+            if (std::strcmp(reinterpret_cast<const char *>(buffer.data()),
+                            CM4_TO_CM7_ECHO_TEST) == 0) {
+                DIAG(uRPC_DIAG "uRPC ECHO successfully tested");
+            } else {
+                DIAG(uRPC_DIAG "uRPC ECHO error: strings do not match %s",
+                     reinterpret_cast<const char *>(buffer.data()));
+                DIAG(uRPC_DIAG "string length %lu", buffer.getSize());
+            }
         } else {
-            DIAG(uRPC_DIAG "uRPC ECHO error: strings do not match %s",
-                 reinterpret_cast<const char *>(buffer.data()));
-            DIAG(uRPC_DIAG "string length %lu", buffer.getSize());
+            DIAG(uRPC_DIAG "uPRC ECHO error");
         }
-
-    } else {
-        DIAG(uRPC_DIAG "uPRC ECHO error");
     }
 
     while (1) {

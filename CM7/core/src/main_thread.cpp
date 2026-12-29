@@ -86,35 +86,29 @@ void MainThread::run() {
 
     ftpThread.start();
 
-    auto &uRPC = CARBON::getURPC();
+    {
+        auto &uRPC = CARBON::getURPC();
 
-    if (!uRPC.init()) {
-        DIAG(uRPC_DIAG "uRPC instance not initialized");
-    } else {
-        DIAG(uRPC_DIAG "uRPC instance, initialized, starting");
-        uRPC.start();
-    }
+        size_t size = strlen(CM7_TO_CM4_ECHO_TEST);
 
-    size_t size = strlen(CM7_TO_CM4_ECHO_TEST);
+        auto future = uRPC.request(CARBON::uPRC_FUNCTION_ID::ECHO,
+                                   CM7_TO_CM4_ECHO_TEST, size + 1);
 
-    auto future = uRPC.request(CARBON::uPRC_FUNCTION_ID::ECHO,
-                               CM7_TO_CM4_ECHO_TEST, size + 1);
-
-    if (future.hasValue()) {
-        DIAG(uRPC_DIAG "testing uRPC ECHO");
-        future.value().wait();
-        auto buffer = future.value().get();
-        if (std::strcmp(reinterpret_cast<const char *>(buffer.data()),
-                        CM7_TO_CM4_ECHO_TEST) == 0) {
-            DIAG(uRPC_DIAG "uRPC ECHO successfully tested");
+        if (future.hasValue()) {
+            DIAG(uRPC_DIAG "testing uRPC ECHO");
+            future.value().wait();
+            auto buffer = future.value().get();
+            if (std::strcmp(reinterpret_cast<const char *>(buffer.data()),
+                            CM7_TO_CM4_ECHO_TEST) == 0) {
+                DIAG(uRPC_DIAG "uRPC ECHO successfully tested");
+            } else {
+                DIAG(uRPC_DIAG "uRPC ECHO error: strings do not match %s",
+                     reinterpret_cast<const char *>(buffer.data()));
+                DIAG(uRPC_DIAG "string length %lu", buffer.getSize());
+            }
         } else {
-            DIAG(uRPC_DIAG "uRPC ECHO error: strings do not match %s",
-                 reinterpret_cast<const char *>(buffer.data()));
-            DIAG(uRPC_DIAG "string length %lu", buffer.getSize());
+            DIAG(uRPC_DIAG "uPRC ECHO error");
         }
-
-    } else {
-        DIAG(uRPC_DIAG "uPRC ECHO error");
     }
 
 #if 0

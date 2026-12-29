@@ -53,15 +53,14 @@ constexpr uint32_t uRPC_MAGIC = 0x43505255; // "URPC"
 constexpr uint32_t N_uRPC_REQUESTS = 8;
 
 enum class MessageType : uint8_t { Notification, Request, Response };
-enum class uPRC_FUNCTION_ID : uint16_t { ECHO, FUNCTION_ID_COUNT };
-enum class uPRC_ERROR_ID : uint16_t { OK, INTERNAL_ERROR };
+enum class uPRC_FUNCTION_ID : uint16_t { ECHO, DUMMY, FUNCTION_ID_COUNT };
+enum class uPRC_ERROR_ID : uint16_t { OK, NO_REQUEST_HANDLER, INTERNAL_ERROR };
 
 constexpr uint16_t functionIDCount =
     static_cast<size_t>(uPRC_FUNCTION_ID::FUNCTION_ID_COUNT);
 
-using RequestHandler = inplace_function<uPRC_ERROR_ID(
-    uint8_t *requestData, uint32_t requestDataSize, uint8_t **responseData,
-    uint32_t *responseDataSize)>;
+using RequestHandler =
+    inplace_function<Result<UniqueBuffer>(UniqueBuffer buffer)>;
 
 struct RequestSlot {
     BinarySemaphore semaphore;
@@ -142,7 +141,7 @@ private:
                      const void *data, uint32_t dataSize);
     bool pushIntoBuffer(SEND_BUFFER_CLASS::ContextPush &context,
                         const uint8_t *data, uint32_t size);
-    RequestHandler requestHandlerList_[functionIDCount];
+    RequestHandler requestHandlerList_[functionIDCount]{nullptr};
     bool pullMessage(RECEIVE_BUFFER_CLASS::ContextPull &context);
 };
 

@@ -62,6 +62,7 @@ public:
         ptr_ = nullptr;
         size_ = 0;
     }
+    explicit operator bool() const { return ptr_ != nullptr; }
 
 private:
     uint8_t *ptr_{nullptr};

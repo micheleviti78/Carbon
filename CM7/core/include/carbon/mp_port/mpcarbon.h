@@ -37,7 +37,7 @@ void mp_carbon_init(void *gc_heap, size_t gc_heap_size, void *sp);
 void mp_carbon_deinit();
 
 #if MICROPY_ENABLE_COMPILER
-void mp_carbon_exec_str(const char *src);
+bool mp_carbon_exec_str(const char *src);
 #endif
 
 #if MICROPY_PERSISTENT_CODE_LOAD

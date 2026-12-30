@@ -2,8 +2,8 @@
  ******************************************************************************
  * @file           mp_mod_urpc.cpp
  * @author         Michele Viti <micheleviti78@gmail.com>
- * @date           Dec. 20246 * @brief          micropython uprc module
- * implementation
+ * @date           Dec. 2026 
+ * @brief          micropython uprc module implementation
  ******************************************************************************
  * @attention
  * Copyright (c) 2022 Michele Viti.

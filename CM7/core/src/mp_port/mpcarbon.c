@@ -55,7 +55,7 @@ void mp_carbon_deinit() { mp_deinit(); }
 
 #if MICROPY_ENABLE_COMPILER
 // Compile and execute the given source script (Python text).
-void mp_carbon_exec_str(const char *src) {
+bool mp_carbon_exec_str(const char *src) {
     nlr_buf_t nlr;
     if (nlr_push(&nlr) == 0) {
         // Compile, parse and execute the given string.
@@ -66,11 +66,12 @@ void mp_carbon_exec_str(const char *src) {
         mp_obj_t module_fun = mp_compile(&parse_tree, source_name, true);
         mp_call_function_0(module_fun);
         nlr_pop();
-    } else {
-        // Uncaught exception: print it out.
-        DIAG(MP "Uncaught exception from source script");
-        mp_obj_print_exception(&mp_plat_print, (mp_obj_t)nlr.ret_val);
+        return true;
     }
+    // Uncaught exception: print it out.
+    DIAG(MP "Uncaught exception from source script");
+    mp_obj_print_exception(&mp_plat_print, (mp_obj_t)nlr.ret_val);
+    return false;
 }
 #endif
 

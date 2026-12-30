@@ -107,7 +107,7 @@ else()
         ${CMAKE_CURRENT_LIST_DIR}/core/src/ethernetif.c
         ${CMAKE_CURRENT_LIST_DIR}/core/src/lan8742.c
         ${CMAKE_CURRENT_LIST_DIR}/core/src/netif_conf.c
-        ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_thread.c)
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_thread.cpp)
 endif(FIFO_TEST)
 
 SET(SOURCE
@@ -125,6 +125,7 @@ SET(SOURCE
     ${CMAKE_CURRENT_LIST_DIR}/core/src/diag_thread.cpp
     ${CMAKE_CURRENT_LIST_DIR}/core/src/matrix_display_spi.cpp
     ${CMAKE_CURRENT_LIST_DIR}/core/src/ftp_thread.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/load_script.cpp
     ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/mpcarbon.c
     ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/gccollect.c
     ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/mphalport.c
@@ -133,6 +134,7 @@ SET(SOURCE
     ${CMAKE_CURRENT_LIST_DIR}/core/src/modbus_master.cpp
     ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/user_module/mp_mod_led.cpp
     ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/user_module/mp_mod_urpc.cpp
+    ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_port/user_module/mp_mod_exec_file.cpp
 
     ${CMAKE_CURRENT_LIST_DIR}/test/src/tcp_test_thread.cpp
 )

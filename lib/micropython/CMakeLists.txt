@@ -24,6 +24,7 @@ set(SOURCE_SHARED
 set(SOURCES_USER_MODE
     ${CMAKE_CURRENT_LIST_DIR}/port/user_module/led.c
     ${CMAKE_CURRENT_LIST_DIR}/port/user_module/urpc.c
+    ${CMAKE_CURRENT_LIST_DIR}/port/user_module/utils.c
 )
 
 set(MICROPY_SOURCE_QSTR

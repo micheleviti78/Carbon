@@ -59,8 +59,9 @@ enum class ErrorType : uint16_t {
     ModbusRequestFailed,
     ModbusResponseFailed,
     FileNotFound,
+    FileNameNotValid,
     DiskFull,
-    SensorFailure,
+    SDCardNotPresent,
     Internal
 };
 
@@ -68,7 +69,8 @@ enum class ErrorType : uint16_t {
 class Error {
 public:
     // default constructor
-    constexpr Error() : group_(ErrorGroupType::None), error_(ErrorType::None){};
+    constexpr Error()
+        : group_(ErrorGroupType::None), error_(ErrorType::None) {};
 
     // Constructor to initialize the error and its group
     constexpr Error(ErrorGroupType group, ErrorType error)
@@ -105,6 +107,15 @@ static_assert(sizeof(Error) == 4);
 constexpr Error Success{};
 
 constexpr Error InternalError(ErrorGroupType::Software, ErrorType::Internal);
+
+constexpr Error FileNotFound(ErrorGroupType::FileSystem,
+                             ErrorType::FileNotFound);
+
+constexpr Error FileNameNotValid(ErrorGroupType::FileSystem,
+                                 ErrorType::FileNameNotValid);
+
+constexpr Error SDCardNotPresent(ErrorGroupType::Hardware,
+                                 ErrorType::SDCardNotPresent);
 
 constexpr Error InternalHardwareError(ErrorGroupType::Hardware,
                                       ErrorType::Internal);

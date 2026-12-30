@@ -20,18 +20,23 @@
 
 #include <lwip/api.h>
 
+#include <carbon/mp_port/load_script.hpp>
 #include <carbon/mp_port/mpcarbon.h>
 
-#include <printf.h>
+// #include <printf.h>
 
 #include <sd_diskio.h>
 
+extern "C" {
 #include <shared/runtime/pyexec.h>
+}
 
 #include <cmsis_os.h>
 #include <task.h>
 
 #include <stdint.h>
+
+extern "C" {
 
 struct netconn *connection = NULL;
 struct netconn *new_connection = NULL;
@@ -63,7 +68,7 @@ static bool setup_connection();
 
 static void close_connection();
 
-void TASK_MicroPython(void *pvParameters) {
+void TASK_MicroPython(void *) {
     sp = (uint8_t *)cortex_m7_get_sp();
 
     DIAG(MP "starting micropython");
@@ -73,13 +78,20 @@ void TASK_MicroPython(void *pvParameters) {
     mp_carbon_init(&mpTaskStack[0], MICROPY_TASK_STACK_LEN,
                    &micropython_heap[0], MICROPYTHON_HEAP_SIZE, sp);
 
-    if (pvParameters) {
-        DIAG(MP "executing script at %p", pvParameters);
-        mp_carbon_exec_str((const char *)pvParameters);
-        DIAG(MP "python script execution terminated");
-        vPortFree(pvParameters);
-    } else {
-        DIAG(MP "no python script");
+    {
+        auto result = load_script("main.py");
+
+        if (result.hasValue() && result.value()) {
+            DIAG(MP "executing main script");
+            bool success = mp_carbon_exec_str(
+                reinterpret_cast<const char *>(result.value().data()));
+            if (success)
+                DIAG(MP "main script execution successfully completed");
+            else
+                DIAG(MP "main script execution failed");
+        } else {
+            DIAG(MP "could not load  main script");
+        }
     }
 
     if (!setup_connection()) {
@@ -128,59 +140,9 @@ void TASK_MicroPython(void *pvParameters) {
 }
 
 void start_micropython() {
-    DIAG(MP "starting micropython");
-    FIL fs_read;
-    UINT byte_read;
-    uint8_t *readBuffer = NULL;
-
-    FRESULT fres = f_open(&fs_read, "0:/main.py", FA_READ);
-
-    if (fres != 0) {
-        if (fres == FR_NOT_ENABLED)
-            DIAG(MP "SD card not present or not mounted");
-        else if (fres == FR_NO_FILE)
-            DIAG(MP "file main.py not found");
-        else
-            DIAG(MP "error opening file %d", fres);
-    } else {
-
-        FILINFO file_info;
-
-        fres = f_stat("0:/main.py", &file_info);
-
-        if (fres != 0) {
-            DIAG(MP "error reading file stats %d", fres);
-        } else {
-            DIAG(MP "file size %lu", file_info.fsize);
-        }
-
-        readBuffer = (uint8_t *)pvPortMalloc(file_info.fsize + 1);
-
-        if (readBuffer) {
-            size_t byte_to_read = file_info.fsize;
-            uint8_t *head = readBuffer;
-            while (byte_to_read > 0) {
-                fres = f_read(&fs_read, head, byte_to_read, &byte_read);
-                if (fres != 0) {
-                    DIAG(MP "error copying file %d", fres);
-                    vPortFree(readBuffer);
-                    readBuffer = NULL;
-                    break;
-                }
-                byte_to_read -= byte_read;
-                head += byte_read;
-            }
-            *(readBuffer + file_info.fsize) = 0;
-        }
-
-        /* Close open files */
-        f_close(&fs_read);
-        DIAG(MP "file closed");
-    }
-
-    TaskHandle_t taskHandle = xTaskCreateStatic(
-        TASK_MicroPython, "MicroPy", MICROPY_TASK_STACK_LEN, readBuffer,
-        MICROPY_TASK_PRIORITY, mpTaskStack, &mpTaskTCB);
+    TaskHandle_t taskHandle =
+        xTaskCreateStatic(TASK_MicroPython, "MicroPy", MICROPY_TASK_STACK_LEN,
+                          NULL, MICROPY_TASK_PRIORITY, mpTaskStack, &mpTaskTCB);
     if (taskHandle == NULL) {
         DIAG(MP "failed to start the micropython task");
     }
@@ -274,4 +236,5 @@ void close_connection() {
         new_connection = NULL;
     }
     DIAG(MP "client disconnected");
+}
 }

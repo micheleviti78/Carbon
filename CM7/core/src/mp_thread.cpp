@@ -20,7 +20,6 @@
 
 #include <lwip/api.h>
 
-#include <carbon/mp_port/load_script.hpp>
 #include <carbon/mp_port/mpcarbon.h>
 
 // #include <printf.h>
@@ -37,6 +36,8 @@ extern "C" {
 #include <stdint.h>
 
 extern "C" {
+
+bool execFile(const char *str);
 
 struct netconn *connection = NULL;
 struct netconn *new_connection = NULL;
@@ -78,21 +79,7 @@ void TASK_MicroPython(void *) {
     mp_carbon_init(&mpTaskStack[0], MICROPY_TASK_STACK_LEN,
                    &micropython_heap[0], MICROPYTHON_HEAP_SIZE, sp);
 
-    {
-        auto result = load_script("main.py");
-
-        if (result.hasValue() && result.value()) {
-            DIAG(MP "executing main script");
-            bool success = mp_carbon_exec_str(
-                reinterpret_cast<const char *>(result.value().data()));
-            if (success)
-                DIAG(MP "main script execution successfully completed");
-            else
-                DIAG(MP "main script execution failed");
-        } else {
-            DIAG(MP "could not load  main script");
-        }
-    }
+    execFile("main.py");
 
     if (!setup_connection()) {
         DIAG(MP "cannot setup connection");

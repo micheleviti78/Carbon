@@ -33,14 +33,14 @@ bool execFile(const char *str) {
         return false;
     }
 
-    DIAG(MP "executing main script");
+    DIAG(MP "executing %s script", str);
     bool success = mp_carbon_exec_str(
         reinterpret_cast<const char *>(result.value().data()));
     if (!success) {
         DIAG(MP "execution of script %s failed", str);
         return false;
     }
-    DIAG(MP "script %s execution terminated", str);
+    DIAG(MP "script %s execution successfully terminated", str);
     return true;
 }
 }

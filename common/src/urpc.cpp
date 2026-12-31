@@ -78,11 +78,6 @@ uRPCFuture::~uRPCFuture() {
     if (isToRelease) {
         // DIAG(uRPC_DIAG "uRPC future realeasing request slot");
         releaseRequestSlot_(requestSlot_.tokenId);
-#ifdef CORE_CM7 /*CM7*/
-/*free here the data in uPRCCM7Fifo*/
-#else /*CM4*/
-/*free here the data in uPRCCM4Fifo*/
-#endif
     }
 }
 
@@ -91,7 +86,10 @@ uPRC_ERROR_ID uRPCFuture::wait() {
     return requestSlot_.errorId;
 }
 
-UniqueBuffer uRPCFuture::get() { return std::move(requestSlot_.buffer); }
+UniqueBuffer uRPCFuture::get() {
+    LockGuard<Mutex> lockGuard(RequestSlot::mutex);
+    return std::move(requestSlot_.buffer);
+}
 
 uRPC::uRPC() : Thread("uRPC"), requestPool_(requestAllocator_) {}
 
@@ -490,7 +488,6 @@ bool uRPC::pullMessage(RECEIVE_BUFFER_CLASS::ContextPull &context) {
             DIAG(uRPC_DIAG "unknown message type");
             return false;
         }
-
         offset += messageSize;
     }
 

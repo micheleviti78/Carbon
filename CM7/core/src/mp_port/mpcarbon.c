@@ -117,7 +117,7 @@ void mp_reader_new_file(mp_reader_t *reader, qstr filename) {
 
 mp_import_stat_t mp_import_stat(const char *path) {
     (void)path;
-    DIAG(MP "mp_import_stat");
+    // DIAG(MP "mp_import_stat");
     return MP_IMPORT_STAT_NO_EXIST;
 }
 

@@ -60,4 +60,7 @@ target_compile_options(${MICROPYTHON_LIB} PUBLIC -Wno-vla -Wno-undef -Wno-stack-
 SET(MICROPY_TARGET ${MICROPYTHON_LIB})
 
 # Include the main MicroPython cmake rules.
+set_property(TARGET ${MICROPYTHON_LIB}
+    PROPERTY COMPILE_DEFINITIONS ""
+)
 include(${MICROPY_DIR}/py/mkrules.cmake)

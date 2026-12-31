@@ -51,9 +51,9 @@ void carbon_diag_pull();
 #define uRPC_DIAG "[uRpc] "
 
 #ifdef CORE_CM7
-#define DIAG_CPU "[CM7] "
+#define DIAG_CPU "\033[32m[CM7]\033[0m "
 #else
-#define DIAG_CPU "[CM4] "
+#define DIAG_CPU "\033[34m[CM4]\033[0m "
 #endif
 
 #define RAW_DIAG(...) carbon_raw_diag_print(DIAG_CPU __VA_ARGS__)

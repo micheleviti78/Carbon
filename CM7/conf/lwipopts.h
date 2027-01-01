@@ -12,7 +12,7 @@
 #define MEM_SIZE                    (50*1024)
 #define MEMP_NUM_PBUF               32
 #define MEMP_NUM_RAW_PCB            8
-#define MEMP_NUM_UDP_PCB            8
+#define MEMP_NUM_UDP_PCB            9
 #define MEMP_NUM_TCP_PCB            10
 #define MEMP_NUM_TCP_PCB_LISTEN     16
 #define MEMP_NUM_TCP_SEG            32
@@ -49,7 +49,7 @@
 #define LWIP_MDNS_RESPONDER         1
 #define LWIP_NETIF_LINK_CALLBACK    1
 #define LWIP_NETIF_STATUS_CALLBACK  1
-#define LWIP_NUM_NETIF_CLIENT_DATA  1
+#define LWIP_NUM_NETIF_CLIENT_DATA  2
 #define LWIP_STATS                  0
 #define MDNS_MAX_SERVICES           2
 #define LWIP_TCP_KEEPALIVE          1

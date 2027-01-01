@@ -49,7 +49,7 @@ set(SOURCES
     system/OS/sys_arch.c
     #system/arch/lwip_checksum.c
     #system/arch/lwip_memcpy.c
-    #src/apps/mdns/mdns.c
+    src/apps/mdns/mdns.c
     #src/apps/lwiperf/lwiperf.c
 )
 

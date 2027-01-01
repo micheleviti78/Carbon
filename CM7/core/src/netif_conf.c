@@ -19,6 +19,7 @@
 #include <carbon/diag.hpp>
 #include <carbon/ethernetif.h>
 
+#include <lwip/apps/mdns.h>
 #include <lwip/init.h>
 #include <lwip/netif.h>
 #include <lwip/tcpip.h>
@@ -51,6 +52,17 @@ void netif_config(void) {
     netif_set_default(&gnetif);
 
     ethernet_link_status_updated(&gnetif);
+
+    // Initialize mDNS
+    mdns_resp_init();
+
+    err_t err = mdns_resp_add_netif(&gnetif, "carbon", 3600);
+
+    if (err != ERR_OK) {
+        RAW_DIAG(LWIP_DIAG "mDNS initialization failed: %d", err);
+    } else {
+        RAW_DIAG(LWIP_DIAG "mDNS hostname: carbon.local");
+    }
 
 #if LWIP_NETIF_LINK_CALLBACK
     netif_set_link_callback(&gnetif, ethernet_link_status_updated);

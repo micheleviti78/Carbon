@@ -24,6 +24,7 @@
 
 #include <cmsis_os.h>
 
+#include <lwip/apps/mdns.h>
 #include <lwip/ethip6.h>
 #include <lwip/opt.h>
 #include <lwip/tcpip.h>
@@ -457,7 +458,7 @@ unsigned carbon_hw_ethernet_low_level_init(struct netif *netif) {
         case LAN8742_STATUS_10MBITS_HALFDUPLEX:
             duplex = ETH_HALFDUPLEX_MODE;
             speed = ETH_SPEED_10M;
-            DIAG(ETH_DIAG "half duplex, 100 Mbit/sec");
+            DIAG(ETH_DIAG "half duplex, 10 Mbit/sec");
             break;
         default:
             duplex = ETH_FULLDUPLEX_MODE;
@@ -1147,6 +1148,8 @@ err_t carbon_lwip_init(struct netif *netif) {
         return ERR_IF;
     }
 
+    netif->flags |= NETIF_FLAG_IGMP;
+
     return ERR_OK;
 }
 
@@ -1158,8 +1161,10 @@ void carbon_lwip_link_thread(void const *argument) {
     struct netif *netif = (struct netif *)argument;
 
     for (;;) {
-        if (!isInitialized)
+        if (!isInitialized) {
+            osDelay(100);
             continue;
+        }
         phyLinkState = LAN8742_GetLinkState(&lan8742);
         if (netif_is_link_up(netif) &&
             (phyLinkState <= LAN8742_STATUS_LINK_DOWN)) {
@@ -1190,7 +1195,7 @@ void carbon_lwip_link_thread(void const *argument) {
             case LAN8742_STATUS_10MBITS_HALFDUPLEX:
                 duplex = ETH_HALFDUPLEX_MODE;
                 speed = ETH_SPEED_10M;
-                DIAG(ETH_DIAG "half duplex, 100 Mbit/sec");
+                DIAG(ETH_DIAG "half duplex, 10 Mbit/sec");
                 linkchanged = 1;
                 break;
             default:

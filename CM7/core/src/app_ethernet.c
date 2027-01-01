@@ -17,6 +17,7 @@
  */
 
 /* Includes ------------------------------------------------------------------*/
+#include <lwip/apps/mdns.h>
 #include <lwip/opt.h>
 #if LWIP_DHCP
 #include <lwip/dhcp.h>
@@ -39,6 +40,8 @@
 __IO uint8_t DHCP_state = DHCP_OFF;
 #endif
 
+static bool mdns_restart_required = false;
+
 /* Private function prototypes -----------------------------------------------*/
 /* Private functions ---------------------------------------------------------*/
 /**
@@ -47,7 +50,7 @@ __IO uint8_t DHCP_state = DHCP_OFF;
  * @retval None
  */
 void ethernet_link_status_updated(struct netif *netif) {
-    if (netif_is_up(netif)) {
+    if (netif_is_link_up(netif)) {
 #if LWIP_DHCP
         /* Update DHCP state machine */
         DHCP_state = DHCP_START;
@@ -76,6 +79,10 @@ void DHCP_Thread(void const *argument) {
     for (;;) {
         switch (DHCP_state) {
         case DHCP_START: {
+            if (mdns_restart_required) {
+                mdns_resp_restart(netif);
+                mdns_restart_required = false;
+            }
             ip_addr_set_zero_ip4(&netif->ip_addr);
             ip_addr_set_zero_ip4(&netif->netmask);
             ip_addr_set_zero_ip4(&netif->gw);
@@ -86,6 +93,7 @@ void DHCP_Thread(void const *argument) {
         case DHCP_WAIT_ADDRESS: {
             if (dhcp_supplied_address(netif)) {
                 DHCP_state = DHCP_ADDRESS_ASSIGNED;
+                mdns_resp_announce(netif);
                 DIAG(LWIP_DIAG "address via DHCP %s",
                      ip4addr_ntoa(netif_ip4_addr(netif)));
             } else {
@@ -107,6 +115,8 @@ void DHCP_Thread(void const *argument) {
                     netif_set_addr(netif, ip_2_ip4(&ipaddr), ip_2_ip4(&netmask),
                                    ip_2_ip4(&gw));
 
+                    mdns_resp_announce(netif);
+
                     DIAG(LWIP_DIAG "static address %s",
                          ip4addr_ntoa(netif_ip4_addr(netif)));
                 }
@@ -114,6 +124,10 @@ void DHCP_Thread(void const *argument) {
         } break;
         case DHCP_LINK_DOWN: {
             DHCP_state = DHCP_OFF;
+
+            mdns_restart_required = true;
+            dhcp_release_and_stop(netif);
+
             dhcp_release_and_stop(netif);
             DIAG(LWIP_DIAG "The network cable is not connected");
         } break;

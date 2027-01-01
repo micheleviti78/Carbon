@@ -6,7 +6,7 @@
  * @brief          DISCO-STM32H747 UART driver
  ******************************************************************************
  * @attention
- * Copyright (c) 2022 Michele Viti.
+ * Copyright (c) 2022-2027 Michele Viti.
  * All rights reserved.
  *
  * This software is licensed under terms that can be found in the LICENSE file

@@ -26,6 +26,7 @@
 #include <carbon/tcp_test_thread.hpp>
 #include <carbon/trace_thread.hpp>
 #include <carbon/urpc.hpp>
+#include <carbon/web_server_thread.hpp>
 
 #include <cstring>
 
@@ -46,6 +47,7 @@ static TraceThread traceThread;
 static SDThread sdThread;
 static FTPThread ftpThread;
 static TCPTestThread tcpTestThread;
+static WebServer webServer;
 
 extern "C" {
 void netif_config(void);
@@ -110,6 +112,10 @@ void MainThread::run() {
             DIAG(uRPC_DIAG "uRPC ECHO error");
         }
     }
+
+    webServer.start();
+
+    DIAG(SYSTEM_DIAG "HTTP server started");
 
 #if 0
         tcpTestThread.start();

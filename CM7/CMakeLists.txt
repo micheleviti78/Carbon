@@ -107,7 +107,10 @@ else()
         ${CMAKE_CURRENT_LIST_DIR}/core/src/ethernetif.c
         ${CMAKE_CURRENT_LIST_DIR}/core/src/lan8742.c
         ${CMAKE_CURRENT_LIST_DIR}/core/src/netif_conf.c
-        ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_thread.cpp)
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/mp_thread.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/web_server_thread.cpp
+        ${CMAKE_CURRENT_LIST_DIR}/core/src/web_server.cpp
+    )
 endif(FIFO_TEST)
 
 SET(SOURCE

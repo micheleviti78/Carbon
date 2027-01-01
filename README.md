@@ -90,9 +90,12 @@ The implementation provides:
 
 - **Bidirectional communication:** Both CM7 and CM4 can initiate RPC requests.
 - **Request/response mechanism:** Each request is associated with a unique token used to match incoming responses.
-- **Asynchronous API:** Requests return a `Future` that represents the pending operation.
+- **Asynchronous API:** Requests return a `uRPCFuture` that represents the pending operation.
 - **Task synchronization:** Futures use FreeRTOS synchronization primitives to block the calling task until the response is received, avoiding busy-waiting.
+- **Notifications:** A one-way communication mechanism allows either processor to publish notifications to subscribed observers on the other processor. Observers can wait for incoming notifications and retrieve their associated payloads.
 - **Shared-memory transport:** Messages are exchanged through shared memory and hardware semaphore notifications.
+
+Notifications use a latest-value delivery model: if multiple notifications for the same observer arrive before its payload is retrieved, the previous payload is replaced by the latest one.
 
 The current implementation includes an ECHO operation, which serves as the first working example of remote function invocation.
 

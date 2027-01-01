@@ -126,7 +126,7 @@ void low_level_init() {
     /*init hardware semaphore*/
     hsemInit();
 
-    /*uPRCNotification for the CM4*/
+    /*uRPCNotification for the CM4*/
     hsemURPCCM7Notification.enableNotification();
 
     /*Take HSEM */
@@ -253,11 +253,11 @@ void low_level_init() {
 
     /*uRPC CM7 FIFO*/
 
-    FIFO_INIT(uPRCCM7)
+    FIFO_INIT(uRPCCM7)
 
     /*uRPC CM4 FIFO*/
 
-    FIFO_INIT(uPRCCM4)
+    FIFO_INIT(uRPCCM4)
 
     RAW_DIAG(SYSTEM_DIAG "uRPC buffers for CM7 and CM4 initialized");
 #endif

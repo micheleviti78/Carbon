@@ -29,19 +29,19 @@
 
 #ifdef CORE_CM7 /*CM7*/
 #define SEND_BUFFER_LOCK hsemURPCCM7Buffer
-#define SEND_BUFFER_CLASS uPRCCM7FifoClass
-#define SEND_BUFFER uPRCCM7Fifo
+#define SEND_BUFFER_CLASS uRPCCM7FifoClass
+#define SEND_BUFFER uRPCCM7Fifo
 #define RECEIVE_BUFFER_LOCK hsemURPCCM4Buffer
-#define RECEIVE_BUFFER_CLASS uPRCCM4FifoClass
-#define RECEIVE_BUFFER uPRCCM4Fifo
+#define RECEIVE_BUFFER_CLASS uRPCCM4FifoClass
+#define RECEIVE_BUFFER uRPCCM4Fifo
 #define NOTIFY_CPU hsemURPCCM4Notification
 #else /*CM4*/
 #define SEND_BUFFER_LOCK hsemURPCCM4Buffer
-#define SEND_BUFFER_CLASS uPRCCM4FifoClass
-#define SEND_BUFFER uPRCCM4Fifo
+#define SEND_BUFFER_CLASS uRPCCM4FifoClass
+#define SEND_BUFFER uRPCCM4Fifo
 #define RECEIVE_BUFFER_LOCK hsemURPCCM7Buffer
-#define RECEIVE_BUFFER_CLASS uPRCCM7FifoClass
-#define RECEIVE_BUFFER uPRCCM7Fifo
+#define RECEIVE_BUFFER_CLASS uRPCCM7FifoClass
+#define RECEIVE_BUFFER uRPCCM7Fifo
 #define NOTIFY_CPU hsemURPCCM7Notification
 #endif
 
@@ -51,13 +51,18 @@ extern BinarySemaphore uRPCNotification;
 constexpr uint32_t uRPC_MAGIC = 0x43505255; // "URPC"
 
 constexpr uint32_t N_uRPC_REQUESTS = 8;
+constexpr uint32_t N_uRPC_OBSERVERS = 8;
 
 enum class MessageType : uint8_t { Notification, Request, Response };
-enum class uPRC_FUNCTION_ID : uint16_t { ECHO, DUMMY, FUNCTION_ID_COUNT };
-enum class uPRC_ERROR_ID : uint16_t { OK, NO_REQUEST_HANDLER, INTERNAL_ERROR };
+enum class uRPC_FUNCTION_ID : uint16_t { ECHO, DUMMY, FUNCTION_ID_COUNT };
+enum class uRPC_ERROR_ID : uint16_t { OK, NO_REQUEST_HANDLER, INTERNAL_ERROR };
+enum class uRPC_NOTIFICATION_ID : uint16_t { DUMMY, NOTIFICATION_ID_COUNT };
 
 constexpr uint16_t functionIDCount =
-    static_cast<size_t>(uPRC_FUNCTION_ID::FUNCTION_ID_COUNT);
+    static_cast<size_t>(uRPC_FUNCTION_ID::FUNCTION_ID_COUNT);
+
+constexpr uint16_t notificationIDCount =
+    static_cast<size_t>(uRPC_NOTIFICATION_ID::NOTIFICATION_ID_COUNT);
 
 using RequestHandler =
     inplace_function<Result<UniqueBuffer>(UniqueBuffer buffer)>;
@@ -66,7 +71,7 @@ struct RequestSlot {
     BinarySemaphore semaphore;
     static Mutex mutex;
     uint32_t tokenId{0};
-    uPRC_ERROR_ID errorId{uPRC_ERROR_ID::OK};
+    uRPC_ERROR_ID errorId{uRPC_ERROR_ID::OK};
     UniqueBuffer buffer;
     bool responseReceived{false};
     bool futureAlive{false};
@@ -76,25 +81,25 @@ struct RequestSlot {
 
 struct FrameHeader {
     uint32_t magic{uRPC_MAGIC};
-    MessageType type;
+    MessageType type{MessageType::Notification};
 };
 
 struct RequestHeader {
-    uint32_t tokenId;
-    uPRC_FUNCTION_ID functionId;
-    uint16_t payloadSize;
+    uint32_t tokenId{0};
+    uRPC_FUNCTION_ID functionId{uRPC_FUNCTION_ID::DUMMY};
+    uint32_t payloadSize{0};
 };
 
 struct ResponseHeader {
-    uint32_t tokenId;
-    uPRC_FUNCTION_ID functionId;
-    uPRC_ERROR_ID errorId;
-    uint16_t payloadSize;
+    uint32_t tokenId{0};
+    uRPC_FUNCTION_ID functionId{uRPC_FUNCTION_ID::DUMMY};
+    uRPC_ERROR_ID errorId{uRPC_ERROR_ID::OK};
+    uint32_t payloadSize{0};
 };
 
 struct NotificationHeader {
-    uint16_t notificationId;
-    uint16_t payloadSize;
+    uRPC_NOTIFICATION_ID notificationId{uRPC_NOTIFICATION_ID::DUMMY};
+    uint32_t payloadSize{0};
 };
 
 #pragma pack(pop)
@@ -107,13 +112,33 @@ public:
     PREVENT_COPY(uRPCFuture)
     uRPCFuture &operator=(uRPCFuture &&) = delete;
     uRPCFuture(uRPCFuture &&future);
-    uPRC_ERROR_ID wait();
+    uRPC_ERROR_ID wait();
     UniqueBuffer get();
 
 private:
     RequestSlot &requestSlot_;
     inplace_function<void(uint32_t)> releaseRequestSlot_;
     bool ownsSlot_{true};
+};
+
+class Observer {
+public:
+    ~Observer() = default;
+    PREVENT_COPY_AND_MOVE(Observer);
+    void wait();
+    UniqueBuffer get();
+    static Result<Observer *> getObserver(uRPC_NOTIFICATION_ID id);
+    static bool initObserver();
+
+    friend class uRPC;
+
+private:
+    Observer() = default;
+    static bool isInit;
+    static Mutex mutex;
+    BinarySemaphore semaphore_;
+    UniqueBuffer buffer_;
+    uRPC_NOTIFICATION_ID notificationID_{uRPC_NOTIFICATION_ID::DUMMY};
 };
 
 class uRPC : public Thread {
@@ -123,10 +148,12 @@ public:
     PREVENT_COPY_AND_MOVE(uRPC)
     void run() override;
     bool init();
-    Result<uRPCFuture> request(uPRC_FUNCTION_ID function_id, const void *data,
+    Result<uRPCFuture> request(uRPC_FUNCTION_ID function_id, const void *data,
                                uint32_t size);
-    bool setRequestHanlder(uPRC_FUNCTION_ID function_id,
+    bool setRequestHanlder(uRPC_FUNCTION_ID function_id,
                            const RequestHandler &handler);
+    bool subscribe(Observer *observer);
+    bool notify(UniqueBuffer buffer, uRPC_NOTIFICATION_ID id);
 
 private:
     using RequestAllocator =
@@ -137,12 +164,13 @@ private:
     uint32_t requestSlotAllocated_[N_uRPC_REQUESTS]{0};
     void releaseRequestSlot(uint32_t tokenId);
     void configureRequestSlot(RequestSlot *request);
-    bool pushRequest(uint32_t token, uPRC_FUNCTION_ID functionID,
+    bool pushRequest(uint32_t token, uRPC_FUNCTION_ID functionID,
                      const void *data, uint32_t dataSize);
     bool pushIntoBuffer(SEND_BUFFER_CLASS::ContextPush &context,
                         const uint8_t *data, uint32_t size);
     RequestHandler requestHandlerList_[functionIDCount]{nullptr};
     bool pullMessage(RECEIVE_BUFFER_CLASS::ContextPull &context);
+    Observer *observerList_[notificationIDCount][N_uRPC_OBSERVERS]{nullptr};
 };
 
 uRPC &getURPC();

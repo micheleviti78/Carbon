@@ -182,13 +182,13 @@ SECTIONS
   	. = ALIGN(4);
   	KEEP(*(.trace_fifo));
   	. = ALIGN(4);
-  	KEEP(*(.uPRCCM4_buffer));
+  	KEEP(*(.uRPCCM4_buffer));
   	. = ALIGN(4);
-  	KEEP(*(.uPRCCM4_fifo));
+  	KEEP(*(.uRPCCM4_fifo));
   	. = ALIGN(4);
-  	KEEP(*(.uPRCCM7_buffer));
+  	KEEP(*(.uRPCCM7_buffer));
   	. = ALIGN(4);
-  	KEEP(*(.uPRCCM7_fifo));
+  	KEEP(*(.uRPCCM7_fifo));
   	. = ALIGN(4);
   	KEEP(*(.sync_flag));
   	. = ALIGN(4);

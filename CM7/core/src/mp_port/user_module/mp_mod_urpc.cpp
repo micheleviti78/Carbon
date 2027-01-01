@@ -24,7 +24,7 @@ extern "C" {
 
 bool uprcEcho(const char *str, uint32_t size, char *str_res) {
     auto future = getURPC().request(
-        uPRC_FUNCTION_ID::ECHO,
+        uRPC_FUNCTION_ID::ECHO,
         const_cast<uint8_t *>(reinterpret_cast<const uint8_t *>(str)),
         static_cast<uint32_t>(size));
     if (!future.hasValue()) {

@@ -35,7 +35,7 @@ void MainThread::run() {
 
         size_t size = strlen(CM4_TO_CM7_ECHO_TEST);
 
-        auto future = uRPC.request(CARBON::uPRC_FUNCTION_ID::ECHO,
+        auto future = uRPC.request(CARBON::uRPC_FUNCTION_ID::ECHO,
                                    CM4_TO_CM7_ECHO_TEST, size + 1);
 
         if (future.hasValue()) {
@@ -51,7 +51,7 @@ void MainThread::run() {
                 DIAG(uRPC_DIAG "string length %lu", buffer.getSize());
             }
         } else {
-            DIAG(uRPC_DIAG "uPRC ECHO error");
+            DIAG(uRPC_DIAG "uRPC ECHO error");
         }
     }
 

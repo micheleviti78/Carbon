@@ -304,14 +304,19 @@ unsigned carbon_hw_ethernet_low_level_init(struct netif *netif) {
     int32_t phyLinkState;
     uint32_t duplex, speed = 0;
 
-    uint8_t MACAddr[6];
     eth_handle.Instance = ETH;
-    MACAddr[0] = 0x00;
-    MACAddr[1] = 0x80;
-    MACAddr[2] = 0xE1;
-    MACAddr[3] = 0x00;
-    MACAddr[4] = 0x00;
-    MACAddr[5] = 0x00;
+
+    const uint32_t *uid = (const uint32_t *)UID_BASE;
+    uint32_t hash = uid[0] ^ uid[1] ^ uid[2];
+
+    uint8_t MACAddr[6];
+
+    MACAddr[0] = 0x02; // Locally administered, unicast;
+    MACAddr[1] = (hash >> 0) & 0xFF;
+    MACAddr[2] = (hash >> 8) & 0xFF;
+    MACAddr[3] = (hash >> 16) & 0xFF;
+    MACAddr[4] = (hash >> 24) & 0xFF;
+    MACAddr[5] = (uid[0] >> 16) & 0xFF;
     eth_handle.Init.MACAddr = &MACAddr[0];
     // eth_handle.Init.MediaInterface = HAL_ETH_RMII_MODE;
     eth_handle.Init.TxDesc = dmaTxDscrTab;
@@ -480,6 +485,16 @@ unsigned carbon_hw_ethernet_low_level_init(struct netif *netif) {
     isInitialized = true;
 
     DIAG(ETH_DIAG "low level init successful");
+
+    uint32_t macHigh = ETH->MACA0HR;
+    uint32_t macLow = ETH->MACA0LR;
+
+    DIAG(ETH_DIAG "MAC address: %02X:%02X:%02X:%02X:%02X:%02X",
+         (unsigned int)(macLow & 0xFFu), (unsigned int)((macLow >> 8) & 0xFFu),
+         (unsigned int)((macLow >> 16) & 0xFFu),
+         (unsigned int)((macLow >> 24) & 0xFFu),
+         (unsigned int)(macHigh & 0xFFu),
+         (unsigned int)((macHigh >> 8) & 0xFFu));
 
     return 0;
 }
